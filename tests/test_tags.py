@@ -112,6 +112,25 @@ def test_open_ended_graduation_and_tech_jargon_are_omitted():
     assert "term" not in tags
 
 
+def test_term_is_omitted_when_title_and_description_years_differ():
+    # https://jobs.eu.lever.co/cirrus/c5c67b95-e487-470b-97db-4c84e78e7f61
+    title = "2027 Internship - Software Engineer (AI/ML)"
+    assert "term" not in tag_posting(title, "Join us for our Spring 2026 internship.")
+    assert "term" not in tag_posting(title, "The internship runs June to August 2026.")
+
+
+@pytest.mark.parametrize(("title", "text", "term"), [
+    ("2027 Internship - Software Engineer", "Join us for our Spring 2027 internship.", "spring_2027"),
+    ("2026-2027 Software Engineer Internship", "Join us for our Spring 2027 internship.", "spring_2027"),
+    ("Software Engineer Intern", "Join us for our Spring 2026 internship.", "spring_2026"),
+    ("Software Engineer Intern - Summer 2027", "Join us for our Spring 2026 internship.", "summer_2027"),
+])
+def test_term_is_kept_when_years_agree_or_only_one_source_has_a_year(title, text, term):
+    tags = tag_posting(title, text)
+    assert tags["term"]["v"] == term
+    assert_valid_quotes(tags, title, text)
+
+
 def test_model_tagger_hook_is_noop(monkeypatch):
     rows = [{"id": "a", "tags": {}}]
     monkeypatch.delenv("KNOCKOUT_URL", raising=False)

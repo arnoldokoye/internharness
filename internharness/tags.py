@@ -10,7 +10,7 @@ from html.parser import HTMLParser
 MAX_DESCRIPTION_CHARS = 20_000
 MAX_EV_CHARS = 140
 # Bump when the rules change, so enrich re-tags stored descriptions.
-TAGS_VERSION = 2
+TAGS_VERSION = 3
 
 TAG_KEYS = ("citizenship", "sponsorship", "class_years", "degree", "term", "work_mode")
 TAG_SOURCES = frozenset({"rules", "model", "reviewed"})
@@ -691,6 +691,8 @@ _MONTH_RANGE_TERM_RES = [
     ),
 ]
 
+_TITLE_YEAR_RE = re.compile(r"\b20[2-3]\d\b")
+
 _TERM_EXCLUDE_CONTEXT_RE = re.compile(
     r"\b(?:graduat(?:e|es|ing|ion)|degree\s+completion|class\s+of|"
     r"enrolled\s+(?:full[- ]?time\s+)?in\s+(?:fall|spring|summer|winter)|"
@@ -1155,6 +1157,10 @@ def _tag_term(title: str, text: str) -> dict | None:
     body_vals = {v for v, _ in body_hits}
     if len(body_vals) == 1:
         val, ev = body_hits[0]
+        # A description can be left over from an earlier year, so the title's year wins.
+        title_years = _TITLE_YEAR_RE.findall(title)
+        if title_years and val.rsplit("_", 1)[1] not in title_years:
+            return None
         return {"v": val, "src": "rules", "ev": ev}
     return None
 
