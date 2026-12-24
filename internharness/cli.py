@@ -66,6 +66,7 @@ def run_poll(args) -> None:
     boards = select_boards(
         load_registry(args.registry), providers=args.ats,
         shard=0 if args.shard is None else args.shard, total=1 if args.of is None else args.of,
+        rotate=getattr(args, "rotate", False),
     )
     if args.board:
         requested = set(args.board)
@@ -353,6 +354,7 @@ def main(argv=None) -> int:
     poll.add_argument("--board", action="append", help="Restrict to this board ID. Repeat to select more.")
     poll.add_argument("--shard", type=int, help="Zero-based shard index")
     poll.add_argument("--of", type=int, help="Total number of shards")
+    poll.add_argument("--rotate", action="store_true", help="Poll every-run boards plus the current rotation slot")
     poll.add_argument("--state", type=Path, help="Optional state file for Workday deep-sweep cursors")
     poll.add_argument("--out", type=Path, required=True)
     poll.set_defaults(run=run_poll)

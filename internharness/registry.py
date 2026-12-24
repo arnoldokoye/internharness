@@ -3,11 +3,15 @@
 import csv
 import hashlib
 import re
+import time
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
 ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "workable", "workday")
+POLL_TIERS = ("every", "rotate")
+ROTATE_SLOTS = 12
+ROTATE_SLOT_SECONDS = 1800
 BOARD_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 WORKDAY_TENANT = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
 WORKDAY_CLUSTER = re.compile(r"wd[0-9]+")
@@ -48,6 +52,7 @@ class Board:
     wd: str = ""
     site: str = ""
     priority: bool = False
+    poll: str = "every"
 
     @property
     def key(self) -> str:
@@ -100,7 +105,7 @@ class Board:
         return "GET", urls[self.ats], None
 
 
-def parse_board(company: str, ats: str, identifier: str) -> Board:
+def parse_board(company: str, ats: str, identifier: str, *, poll: str = "every") -> Board:
     parts = identifier.split("/")
     if ats == "workday":
         if (len(parts) != 3 or not WORKDAY_TENANT.fullmatch(parts[0])
@@ -112,7 +117,9 @@ def parse_board(company: str, ats: str, identifier: str) -> Board:
         len(parts) == 1 or ats == "lever" and len(parts) == 2 and parts[1] == "eu"
     ):
         raise ValueError(f"invalid {ats} endpoint {identifier!r}")
-    return Board(company, ats, *parts)
+    if poll not in POLL_TIERS:
+        raise ValueError(f"invalid poll tier {poll!r}")
+    return Board(company, ats, *parts, poll=poll)
 
 
 def load_registry(path: str | Path | None = None) -> list[Board]:
@@ -122,16 +129,25 @@ def load_registry(path: str | Path | None = None) -> list[Board]:
     workday: dict[str, tuple[tuple, Board]] = {}
     with source.open(encoding="utf-8-sig", newline="") as stream:
         rows = csv.DictReader(stream)
-        if not CSV_FIELDS.issubset(rows.fieldnames or ()):
+        fieldnames = rows.fieldnames or ()
+        if not CSV_FIELDS.issubset(fieldnames):
             raise ValueError("invalid board registry columns")
+        has_poll = "poll" in fieldnames
         for row in rows:
-            if None in row or any(row[key] is None for key in CSV_FIELDS):
+            if None in row or any(row[key] is None for key in CSV_FIELDS) or (has_poll and row["poll"] is None):
                 raise ValueError(f"invalid board registry row {rows.line_num}")
             company, ats = row["company"].strip(), row["ats"].strip().lower()
             verified = row["verified_ok"].strip().lower()
-            if not company or ats not in ATS or verified not in {"", "true", "false"}:
+            raw_poll = row["poll"].strip().lower() if has_poll else ""
+            if (
+                not company
+                or ats not in ATS
+                or verified not in {"", "true", "false"}
+                or raw_poll not in {"", *POLL_TIERS}
+            ):
                 raise ValueError(f"invalid board registry row {rows.line_num}")
-            board = parse_board(company, ats, row["token/tenant+site"].strip())
+            poll_tier = "every" if ats == "workday" or not raw_poll else raw_poll
+            board = parse_board(company, ats, row["token/tenant+site"].strip(), poll=poll_tier)
             if ats != "workday":
                 if verified == "true":
                     boards.setdefault(board.key, board)
@@ -157,12 +173,36 @@ def shard_index(board: Board, total: int) -> int:
     return int.from_bytes(hashlib.sha256(identity.encode()).digest(), "big") % total
 
 
+def rotate_slot(board: Board, slots: int = ROTATE_SLOTS) -> int:
+    """Assign rotating boards deterministically across slots by SHA-256 of Board.key."""
+    if slots < 1:
+        raise ValueError("rotate slot count must be positive")
+    return int.from_bytes(hashlib.sha256(board.key.encode()).digest(), "big") % slots
+
+
 def select_boards(
-    boards: list[Board], *, providers: list[str] | None = None, shard: int = 0, total: int = 1
+    boards: list[Board],
+    *,
+    providers: list[str] | None = None,
+    shard: int = 0,
+    total: int = 1,
+    rotate: bool = False,
+    now_epoch: float | None = None,
 ) -> list[Board]:
     if not 0 <= shard < total:
         raise ValueError("shards are zero-based and require 0 <= --shard < --of")
+    slot = None
+    if rotate:
+        epoch = time.time() if now_epoch is None else now_epoch
+        slot = int(epoch // ROTATE_SLOT_SECONDS) % ROTATE_SLOTS
     return [
         board for board in boards
-        if (providers is None or board.ats in providers) and shard_index(board, total) == shard
+        if (providers is None or board.ats in providers)
+        and shard_index(board, total) == shard
+        and (
+            not rotate
+            or board.ats == "workday"
+            or board.poll != "rotate"
+            or rotate_slot(board, ROTATE_SLOTS) == slot
+        )
     ]
