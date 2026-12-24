@@ -453,3 +453,83 @@ def test_workday_deep_sweep_enforces_concurrency_one_and_preserves_first_pages_o
     # Kept first 100 rows + deep pages 100 and 120 (40 rows), stopped cleanly at 140 and saved cursor=140.
     assert len(result["postings"]) == 140
     assert result["deep_cursors"] == {"intern": 140}
+
+
+def test_deadline_slow_workable_does_not_starve_other_platforms_and_omits_unfinished():
+    # Put 70 Workable boards first (more than the old 64 shared slots), followed by Greenhouse and Lever.
+    workable_boards = [Board(f"Work{i}", "workable", f"work{i}", poll="rotate") for i in range(70)]
+    gh_boards = [Board(f"GH{i}", "greenhouse", f"gh{i}", poll="every") for i in range(10)]
+    lever_boards = [Board(f"Lev{i}", "lever", f"lev{i}", poll="every") for i in range(10)]
+    boards = workable_boards + gh_boards + lever_boards
+
+    async def handler(request):
+        if request.url.host == "apply.workable.com":
+            await asyncio.sleep(5)
+            return httpx.Response(200, json={"results": []})
+        if request.url.host == "boards-api.greenhouse.io":
+            return httpx.Response(200, json={"jobs": []})
+        return httpx.Response(200, json=[])
+
+    loop_deadline = None
+
+    async def run():
+        nonlocal loop_deadline
+        loop = asyncio.get_running_loop()
+        loop_deadline = loop.time() + 0.25
+        return await poll_boards(
+            boards,
+            transport=httpx.MockTransport(handler),
+            remaining_poll_seconds=lambda: loop_deadline - loop.time(),
+        )
+
+    results = asyncio.run(run())
+    returned_keys = {row["board"] for row in results}
+    # All Greenhouse and Lever boards finish despite slow Workable host.
+    for board in gh_boards + lever_boards:
+        assert board.key in returned_keys
+    # Unfinished Workable boards are absent entirely, never written as failures.
+    assert all(row["ok"] for row in results)
+    assert len(returned_keys & {b.key for b in workable_boards}) == 0
+
+
+def test_deadline_starts_every_run_boards_before_rotating_boards(monkeypatch):
+    import internharness.poll as poll_mod
+
+    started: list[str] = []
+    release = None
+
+    async def fake_poll_board(network, board, **kwargs):
+        started.append(board.key)
+        await release.wait()
+        return {"board": board.key, "ats": board.ats, "ok": True, "complete": True, "postings": [], "requests": 1, "statuses": [200]}
+
+    monkeypatch.setattr(poll_mod, "poll_board", fake_poll_board)
+
+    # Mix rotate before every on the same platform; more than DEFAULT_PLATFORM_BOARD_SLOTS so gating matters.
+    boards = [
+        *(Board(f"Rot{i}", "greenhouse", f"rot{i}", poll="rotate") for i in range(20)),
+        *(Board(f"Ev{i}", "greenhouse", f"ev{i}", poll="every") for i in range(5)),
+    ]
+
+    async def run():
+        nonlocal release
+        release = asyncio.Event()
+
+        async def stop_soon():
+            await asyncio.sleep(0.05)
+            release.set()
+
+        stopper = asyncio.create_task(stop_soon())
+        try:
+            return await poll_boards(
+                boards,
+                transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"jobs": []})),
+                remaining_poll_seconds=lambda: 0.2,
+            )
+        finally:
+            await stopper
+
+    results = asyncio.run(run())
+    assert len(results) == len(boards)
+    # All 5 every-run boards start before any rotating board.
+    assert started[:5] == [f"greenhouse:ev{i}" for i in range(5)]

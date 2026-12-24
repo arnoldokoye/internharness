@@ -385,3 +385,150 @@ def test_cli_poll_emits_structured_json_summary_with_failure_reasons(tmp_path, m
     assert metrics["boards_attempted"] == 1
     assert metrics["boards_ok"] == 0
     assert metrics["board_failures"] == {"timeout": 1}
+
+
+def test_workflow_fast_poll_uses_rotate_and_max_seconds():
+    wf_path = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "poll.yml"
+    wf = yaml.safe_load(wf_path.read_text(encoding="utf-8"))
+    fast_runs = [step["run"] for step in wf["jobs"]["fast"]["steps"] if "run" in step]
+    poll_cmd = next(cmd for cmd in fast_runs if "internharness poll" in cmd)
+    assert "--rotate" in poll_cmd
+    assert "--max-seconds 600" in poll_cmd
+
+
+def test_poll_max_seconds_omits_unfinished_and_prints_left_out_count(tmp_path, monkeypatch, capsys):
+    reg = tmp_path / "boards.csv"
+    reg.write_text(
+        "company,ats,token/tenant+site,source,verified_ok,poll\n"
+        "FastCo,greenhouse,fastco,curated,true,every\n"
+        "SlowCo,workable,slowco,curated,true,rotate\n",
+        encoding="utf-8",
+    )
+
+    async def fake_poll(boards, *, remaining_poll_seconds=None):
+        assert remaining_poll_seconds is not None
+        assert remaining_poll_seconds() > 0
+        # Only FastCo finishes before deadline; SlowCo is omitted.
+        return [{
+            "board": "greenhouse:fastco", "ats": "greenhouse", "ok": True,
+            "complete": True, "requests": 1, "postings": [], "statuses": [200],
+        }]
+
+    monkeypatch.setattr(cli, "poll_boards", fake_poll)
+    shard = tmp_path / "shard.json"
+    assert cli.main(["poll", "--registry", str(reg), "--max-seconds", "10", "--out", str(shard)]) == 0
+    out = capsys.readouterr().out
+    assert "left out 1 of 2 boards" in out
+    data = json.loads(shard.read_text(encoding="utf-8"))
+    assert [row["board"] for row in data["results"]] == ["greenhouse:fastco"]
+
+    # Non-positive --max-seconds is rejected.
+    assert cli.main(["poll", "--registry", str(reg), "--max-seconds", "0", "--out", str(shard)]) == 1
+
+
+def test_rotation_deadline_and_failure_never_close_or_count_misses(tmp_path, monkeypatch):
+    from internharness.registry import ROTATE_SLOT_SECONDS, rotate_slot
+    from internharness.state import close_stale_postings
+
+    reg = tmp_path / "boards.csv"
+    reg.write_text(
+        "company,ats,token/tenant+site,source,verified_ok,poll\n"
+        "EveryCo,greenhouse,everyco,curated,true,every\n"
+        "RotCo,ashby,rotco,board_universe,true,rotate\n"
+        "DeadlineCo,lever,deadlineco,curated,true,every\n"
+        "FailCo,smartrecruiters,failco,curated,true,every\n",
+        encoding="utf-8",
+    )
+
+    def make_posting(board_key, ats, company):
+        return {
+            "id": f"{board_key}:p1",
+            "ats": ats,
+            "title": "Software Engineering Intern",
+            "company": company,
+            "location": "New York, NY",
+            "url": f"https://example.com/{ats}/p1",
+            "ats_published_at": "2026-12-10",
+            "ats_updated_at": None,
+            "term_guess": None,
+            "role_family": "CS",
+            "us_flag": "US",
+        }
+
+    all_postings = {
+        "greenhouse:everyco": make_posting("greenhouse:everyco", "greenhouse", "EveryCo"),
+        "ashby:rotco": make_posting("ashby:rotco", "ashby", "RotCo"),
+        "lever:deadlineco": make_posting("lever:deadlineco", "lever", "DeadlineCo"),
+        "smartrecruiters:failco": make_posting("smartrecruiters:failco", "smartrecruiters", "FailCo"),
+    }
+
+    state_path = tmp_path / "state.json"
+    feed_dir = tmp_path / "feed"
+    shard_path = tmp_path / "shard.json"
+
+    # Run 0: all 4 boards succeed without --rotate or deadline.
+    ts = "2026-12-16T00:00:00.000000Z"
+    monkeypatch.setattr(cli, "now", lambda: ts)
+
+    async def poll_all(boards, **kwargs):
+        return [
+            {
+                "board": b.key, "ats": b.ats, "ok": True, "complete": True,
+                "requests": 1, "postings": [all_postings[b.key]], "statuses": [200],
+            }
+            for b in boards
+        ]
+
+    monkeypatch.setattr(cli, "poll_boards", poll_all)
+    assert cli.main(["poll", "--registry", str(reg), "--out", str(shard_path)]) == 0
+    assert cli.main(["merge", str(shard_path), "--state", str(state_path), "--feed-dir", str(feed_dir)]) == 0
+
+    # Pick an epoch where ashby:rotco is NOT in the active rotation slot.
+    rot_board = Board("RotCo", "ashby", "rotco", poll="rotate")
+    off_slot = (rotate_slot(rot_board) + 1) % 12
+    off_epoch = off_slot * ROTATE_SLOT_SECONDS
+    monkeypatch.setattr("internharness.registry.time.time", lambda: off_epoch)
+
+    # Next 4 runs (over 2 days): rotco skipped by rotation, deadlineco omitted by deadline, failco fails.
+    async def poll_partial(boards, *, remaining_poll_seconds=None):
+        keys = {b.key for b in boards}
+        assert "ashby:rotco" not in keys
+        out = []
+        for b in boards:
+            if b.key == "lever:deadlineco":
+                continue  # omitted by deadline
+            if b.key == "smartrecruiters:failco":
+                out.append({
+                    "board": b.key, "ats": b.ats, "ok": False, "complete": False,
+                    "requests": 3, "postings": [], "error": "HTTP 503", "statuses": [503, 503, 503],
+                })
+            else:
+                out.append({
+                    "board": b.key, "ats": b.ats, "ok": True, "complete": True,
+                    "requests": 1, "postings": [all_postings[b.key]], "statuses": [200],
+                })
+        return out
+
+    monkeypatch.setattr(cli, "poll_boards", poll_partial)
+    for hour in (6, 12, 24, 48):
+        day = 16 + hour // 24
+        hr = hour % 24
+        ts = f"2026-12-{day:02d}T{hr:02d}:00:00.000000Z"
+        assert cli.main([
+            "poll", "--registry", str(reg), "--rotate", "--max-seconds", "60", "--out", str(shard_path),
+        ]) == 0
+        assert cli.main(["merge", str(shard_path), "--state", str(state_path), "--feed-dir", str(feed_dir)]) == 0
+
+        # Also run close_stale_postings the exact way enrich_state calls it.
+        st = json.loads(state_path.read_text(encoding="utf-8"))
+        closed = close_stale_postings(
+            {"boards": st["boards"], "postings": st["postings"]},
+            observed_at=ts,
+        )
+        assert closed == []
+
+    final_state = json.loads(state_path.read_text(encoding="utf-8"))
+    for board_key in all_postings:
+        rec = final_state["postings"][f"{board_key}:p1"]
+        assert rec["missing_count"] == 0, f"{board_key} should not accrue misses"
+        assert rec["closed_at"] is None, f"{board_key} should not be closed"

@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import math
 import os
 import sys
 import time
@@ -77,17 +78,26 @@ def run_poll(args) -> None:
     deep_cursors = extract_deep_cursors(state_data) if state_data is not None else {}
     open_boards = extract_open_boards(state_data) if state_data is not None else set()
     known_ids = extract_active_posting_ids(state_data) if state_data is not None else None
+    max_seconds = getattr(args, "max_seconds", None)
+    if max_seconds is not None and (not math.isfinite(max_seconds) or max_seconds <= 0):
+        raise ValueError("--max-seconds must be positive")
     started = time.monotonic()
     poll_kwargs = {}
     if deep_cursors:
         poll_kwargs["deep_cursors"] = deep_cursors
     if open_boards:
         poll_kwargs["open_boards"] = open_boards
+    if max_seconds is not None:
+        deadline = started + max_seconds
+        poll_kwargs["remaining_poll_seconds"] = lambda: deadline - time.monotonic()
     results = asyncio.run(poll_boards(boards, **poll_kwargs))
     elapsed = time.monotonic() - started
     write_json(args.out, {"schema_version": 1, "observed_at": now(), "results": results})
     for line in summarize(results):
         print(line)
+    omitted = len(boards) - len(results)
+    if max_seconds is not None or omitted:
+        print(f"left out {omitted} of {len(boards)} boards")
     board_hosts = {
         board.key: (board.host if board.ats == "workday" else (urlsplit(board.request()[1]).hostname or ""))
         for board in boards
@@ -355,6 +365,7 @@ def main(argv=None) -> int:
     poll.add_argument("--shard", type=int, help="Zero-based shard index")
     poll.add_argument("--of", type=int, help="Total number of shards")
     poll.add_argument("--rotate", action="store_true", help="Poll every-run boards plus the current rotation slot")
+    poll.add_argument("--max-seconds", type=float, help="Stop after this many seconds and omit unfinished boards")
     poll.add_argument("--state", type=Path, help="Optional state file for Workday deep-sweep cursors")
     poll.add_argument("--out", type=Path, required=True)
     poll.set_defaults(run=run_poll)

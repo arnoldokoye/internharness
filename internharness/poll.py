@@ -31,6 +31,11 @@ WORKABLE_MAX_PAGES = 50
 RETRIES = 2
 MAX_RETRY_WAIT = 90
 COOLDOWN_HOST = "apply.workable.com"
+PLATFORM_BOARD_SLOTS = {
+    "workday": 64,
+    "workable": 4,
+}
+DEFAULT_PLATFORM_BOARD_SLOTS = 16
 TRACKING_KEYS = {"gh_src", "source", "ref", "referrer", "lever-source", "fbclid", "gclid"}
 IDENTITY_KEYS = {"gh_jid", "gh_job_id"}
 
@@ -751,19 +756,29 @@ async def poll_boards(
         if remaining_poll_seconds is None:
             return await asyncio.gather(*(poll_one(board) for board in boards))
 
-        # Bound simultaneous board starts so pending boards can be skipped as time runs out.
-        board_slots = asyncio.Semaphore(64)
+        timeout = remaining_poll_seconds()
+        if not boards or timeout <= 0:
+            return []
+
+        # Start every-run boards before rotating ones while preserving order within each tier.
+        ordered = sorted(boards, key=lambda board: getattr(board, "poll", "every") == "rotate")
+        # Give each platform its own slots so one slow host cannot starve other platforms.
+        platform_slots: dict[str, asyncio.Semaphore] = {}
+
+        def slots_for(ats: str) -> asyncio.Semaphore:
+            sem = platform_slots.get(ats)
+            if sem is None:
+                sem = asyncio.Semaphore(PLATFORM_BOARD_SLOTS.get(ats, DEFAULT_PLATFORM_BOARD_SLOTS))
+                platform_slots[ats] = sem
+            return sem
 
         async def poll_if_time(board):
-            async with board_slots:
+            async with slots_for(getattr(board, "ats", "workday")):
                 if remaining_poll_seconds() > 0:
                     return await poll_one(board)
                 return None
 
-        timeout = remaining_poll_seconds()
-        if not boards or timeout <= 0:
-            return []
-        tasks = [asyncio.create_task(poll_if_time(board)) for board in boards]
+        tasks = [asyncio.create_task(poll_if_time(board)) for board in ordered]
         try:
             done, _ = await asyncio.wait(tasks, timeout=timeout)
             return [result for task in tasks if task in done and (result := task.result()) is not None]
