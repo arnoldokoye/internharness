@@ -93,7 +93,7 @@ node --test site/lib.test.mjs
 python tools/export_boards.py --db PATH [--registry boards.csv] [--limit N] [--dry-run]
 ```
 
-It opens the database read-only, skips existing boards (and existing Workday tenants), fetches canonical company names directly from each ATS, filters out obvious test boards, sets `poll` (`every` when US tech roles are present, `rotate` otherwise, always `rotate` for new Workable boards, blank for Workday), and writes `boards.csv` atomically. On later runs it refreshes `poll` tiers for `board_universe` rows only without removing rows or modifying other sources.
+It opens the database read-only, skips existing boards (and existing Workday tenants), fetches canonical company names directly from each ATS, filters out obvious test boards, sets `poll` (`every` when US tech roles are present, `rotate` otherwise, always `rotate` for new Workable boards, blank for Workday), and writes `boards.csv` atomically. A listed board marked unverified is turned back on when it answers with jobs. On later runs it refreshes `poll` tiers for `board_universe` rows only and never removes rows.
 
 ## Public feed schema
 

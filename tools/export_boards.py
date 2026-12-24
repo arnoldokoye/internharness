@@ -371,13 +371,18 @@ def export_boards(
 
     existing_keys: set[str] = set()
     existing_workday_tenants: set[str] = set()
-    for row in existing_rows:
+    # The poller ignores rows marked unverified, so one that works now is turned back on in place.
+    unverified: dict[str, int] = {}
+    for index, row in enumerate(existing_rows):
         ats = row["ats"].strip().lower()
         ident = row["token/tenant+site"].strip()
         company = row["company"].strip() or ident
         try:
             board = parse_board(company, ats, ident)
         except ValueError:
+            continue
+        if ats != "workday" and row["verified_ok"].strip().lower() != "true":
+            unverified.setdefault(board.key, index)
             continue
         existing_keys.add(board.key)
         if ats == "workday":
@@ -471,12 +476,24 @@ def export_boards(
 
     refreshed = 0
     out_entries: list[tuple[tuple[str, str], str]] = []
-    for row, raw_line in zip(existing_rows, existing_lines):
+    reverified = {
+        index: poll_tier_for(cand.board.ats, cand.us_tech)
+        for cand in candidates
+        if cand.board.key in resolved_names and (index := unverified.get(cand.board.key)) is not None
+    }
+    for index, (row, raw_line) in enumerate(zip(existing_rows, existing_lines)):
+        if index in reverified:
+            row.update(
+                source=f"{row['source'].strip()}|{SOURCE_TAG}".strip("|"), verified_ok="true", poll=reverified[index]
+            )
+            raw_line = _format_csv_row([row.get(col, "") for col in out_fieldnames], newline)
+            out_entries.append((_sort_key_for_row(row), raw_line))
+            continue
         sort_key = _sort_key_for_row(row)
         ats = row["ats"].strip().lower()
         ident = row["token/tenant+site"].strip()
         new_poll = None
-        if row["source"].strip() == SOURCE_TAG:
+        if SOURCE_TAG in row["source"].strip().split("|"):
             try:
                 board = parse_board(row["company"].strip() or ident, ats, ident)
             except ValueError:
@@ -506,7 +523,7 @@ def export_boards(
 
     for cand in candidates:
         name = resolved_names.get(cand.board.key)
-        if not name:
+        if not name or cand.board.key in unverified:
             continue
         tier = poll_tier_for(cand.board.ats, cand.us_tech)
         row_dict = {
@@ -540,6 +557,7 @@ def export_boards(
         "added": len(new_entries),
         "total": len(combined),
         "refreshed": refreshed,
+        "reverified": len(reverified),
         "by_ats": dict(sorted(added_by_ats.items())),
         "by_tier": dict(sorted(added_by_tier.items())),
         "skips": dict(sorted(skips.items())),
@@ -556,6 +574,8 @@ def _print_summary(stats: dict) -> None:
     if stats["by_tier"]:
         parts = ", ".join(f"{k}={v}" for k, v in stats["by_tier"].items())
         print(f"By tier: {parts}")
+    if stats["reverified"]:
+        print(f"Turned back on: {stats['reverified']}")
     if stats["refreshed"]:
         print(f"Refreshed tiers: {stats['refreshed']}")
     if stats["skips"]:

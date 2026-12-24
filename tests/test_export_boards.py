@@ -286,3 +286,24 @@ def test_duplicate_and_repost_boards_are_not_exported(tmp_path):
     stats = exp.export_boards(db, registry, transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"name": "C3 AI"})))
     assert stats["added"] == 0
     assert stats["skips"] == {"duplicate_or_repost_board": 1}
+
+
+def test_unverified_row_that_works_now_is_turned_back_on_once(tmp_path):
+    registry = tmp_path / "boards.csv"
+    registry.write_text(
+        "company,ats,token/tenant+site,source,verified_ok\n"
+        "Neuralink,greenhouse,neuralink,harvested,false\nDead Co,greenhouse,deadco,harvested,false\n"
+    )
+    db = _make_db(tmp_path / "u.sqlite", [
+        ("a", "greenhouse", "neuralink", "", 1, 60, 20, 7), ("b", "greenhouse", "deadco", "", 0, 0, 0, 0),
+    ])
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"name": "Neuralink"}))
+    stats = exp.export_boards(db, registry, transport=transport)
+    assert (stats["added"], stats["reverified"]) == (0, 1)
+    first = registry.read_bytes()
+    assert first.decode().splitlines()[1:] == [
+        "Neuralink,greenhouse,neuralink,harvested|board_universe,true,every",
+        "Dead Co,greenhouse,deadco,harvested,false,",
+    ]
+    assert exp.export_boards(db, registry, transport=transport)["reverified"] == 0
+    assert registry.read_bytes() == first
