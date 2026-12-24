@@ -6,6 +6,7 @@ import json
 import math
 import random
 import re
+import time
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -417,6 +418,14 @@ def _unix_seconds_to_ms(value):
     return None
 
 
+def _tiktok_created_ms(job_id) -> int | None:
+    """TikTok gives no posting date, but its 64-bit job IDs start with the creation time in Unix seconds."""
+    if not isinstance(job_id, str) or not re.fullmatch(r"[0-9]{19}", job_id):
+        return None
+    seconds = int(job_id) >> 32
+    return seconds * 1000 if 1_500_000_000 <= seconds <= time.time() + 86_400 else None
+
+
 def _location_with_country(name: str, country_code: str) -> str:
     clean = name.strip()
     cc = country_code.strip()
@@ -647,7 +656,7 @@ def normalize(board: Board, row, *, observed_at: datetime | None = None):
         country = next(iter(amz_countries)) if len(amz_countries) == 1 else ""
     elif ats == "tiktok":
         url = f"https://lifeattiktok.com/search/{key}" if key else None
-        published = _unix_seconds_to_ms(row.get("publish_time"))
+        published = _unix_seconds_to_ms(row.get("publish_time")) or _tiktok_created_ms(key)
         team = str(as_object(row.get("job_category")).get("en_name") or "")
         locations = []
         tt_countries: set[str] = set()

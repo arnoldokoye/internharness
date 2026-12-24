@@ -552,3 +552,16 @@ def test_consumers_history_apply_export_and_workflow():
         assert f" {ats}" in poll_yml
 
 
+
+
+def test_tiktok_posting_date_comes_from_the_job_id():
+    board = parse_board("TikTok", "tiktok", "lifeattiktok.com")
+
+    def published(job_id, **extra):
+        row = {"id": job_id, "title": "Software Engineer Intern", "city_info": {"en_name": "San Jose"}, **extra}
+        return normalize(board, row)["ats_published_at"]
+
+    assert published("7710030288166422789").startswith("2026-11-19")
+    assert published("7710030288166422789", publish_time=1793201011).startswith("2026-10-28")
+    assert published("12345") is None
+    assert published("9999999999999999999") is None
