@@ -81,6 +81,20 @@ python -m pytest --fail-on-skip
 node --test site/lib.test.mjs
 ```
 
+## Poll tiers, deadlines, and board export
+
+`boards.csv` accepts an optional `poll` column with values `every` (or blank) and `rotate`. Workday rows ignore this column because AWS Lambda polls them on their own schedule.
+
+- **Rotation (`--rotate`).** When I pass `--rotate` to `python -m internharness poll`, I poll every `every`-tier board on each run plus the `rotate`-tier boards whose deterministic slot matches the current 30-minute window (`sha256(board.key) % 12`, a 6-hour cycle). Without `--rotate`, every matching board runs as before.
+- **Deadlines (`--max-seconds N`).** Passing `--max-seconds` bounds a poll run. In deadline mode each ATS platform gets its own board slots so a rate-limited host like Workable cannot hold back the other platforms, and every-run boards start before rotating ones. Boards that do not finish before the deadline are left out of the results file rather than recorded as failures, so `merge` leaves their open postings untouched. The GitHub Actions fast poll runs with `--rotate --max-seconds 600`.
+- **Export tool (`tools/export_boards.py`).** To add verified boards from a read-only SQLite database into `boards.csv`, I run:
+
+```bash
+python tools/export_boards.py --db PATH [--registry boards.csv] [--limit N] [--dry-run]
+```
+
+It opens the database read-only, skips existing boards (and existing Workday tenants), fetches canonical company names directly from each ATS, filters out obvious test boards, sets `poll` (`every` when US tech roles are present, `rotate` otherwise, always `rotate` for new Workable boards, blank for Workday), and writes `boards.csv` atomically. On later runs it refreshes `poll` tiers for `board_universe` rows only without removing rows or modifying other sources.
+
 ## Public feed schema
 
 `site/feed/v1.json` and `site/feed/new_today.json` publish normalized postings with required fields `id`, `company`, `title`, `location`, `url`, `ats`, `first_seen_at`, `first_seen_exact`, `ats_published_at`, `term_guess`, `role_family`, `us_flag`, `tags`, and `tag_status`.

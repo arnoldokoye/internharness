@@ -8,7 +8,9 @@ are available. At :15 and :45 UTC it dispatches a fast-only run if no
 `poll.yml` run is queued or in progress. The GitHub :17 UTC schedule remains
 an hourly backstop. S3 expires poll shards after two days.
 
-GitHub Actions polls the fast sources and downloads Workday shards of up to
+GitHub Actions polls the fast sources with `--rotate --max-seconds 600` (all
+every-run boards plus one of twelve half-hour rotation slots, omitting any
+unfinished boards at the deadline) and downloads Workday shards of up to
 20 MB from the configured bucket in `us-east-2`. If a mixed merge fails, it
 retries with the fast shard. Workday enrichment, stale closures during
 enrichment, and cache pruning are scoped to boards advanced by the merge.
