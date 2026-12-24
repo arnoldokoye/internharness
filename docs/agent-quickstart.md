@@ -42,3 +42,9 @@ Trust the workspace so Codex loads `.codex/config.toml`. Approve the save tools 
 ## Privacy
 
 Your profile, stories, plan, and tracker live in `profile.json`, `stories.json`, `plan.json`, and `tracker.jsonl` in your local workspace. Saved excerpts go in `sources/` and drafts in `packets/`. Student data you share through this workflow goes to the AI agent you choose and is never sent to InternHarness or its author. Your agent provider may process what you type, paste, or let the agent read through tool results under its own terms. InternHarness sync downloads public postings from GitHub. You can also use the local commands without a cloud model, starting with `ih --root "$PWD" intake --family swe` (or `data` or `ai_ml`). Run `ih --help` to see the rest.
+
+## Tested Windows + WSL Environment
+- Tested on Windows `10.0.19045.6466`, WSL `3.0.5.0` (kernel `6.18.58.1-1`), and Ubuntu `26.04.1 LTS` (`~/.venv`, editable install).
+- If full `git clone` fails or stalls, use `--depth 1`.
+- Pass `--root <dir>` before `setup` outside the Git repo (for example, `ih --root ~/ih-workspace setup --client gemini`).
+- Running `ih --root <dir> sync` without an existing local snapshot can return `INVALID_INPUT`; `ih sync --help` currently lists `--offline`.
