@@ -1,4 +1,5 @@
 """Allowlisted public feed generation and validation."""
+import re
 from collections import Counter
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
@@ -51,7 +52,8 @@ def _workday_dedupe_parts(pid: str) -> tuple[str, str, str] | None:
     parts = board_suffix.split("/")
     if len(parts) < 3 or not parts[0]:
         return None
-    req_key = pid.rsplit(":", 1)[-1]
+    # Workday appends -1, -2 when a requisition is posted again on another site.
+    req_key = re.sub(r"(\d{4,})-\d{1,2}$", r"\1", pid.rsplit(":", 1)[-1])
     if not req_key:
         return None
     return board_key, parts[0].lower(), req_key

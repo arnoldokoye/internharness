@@ -409,3 +409,47 @@ def test_workday_cross_site_feed_dedupe_and_close_fallback(tmp_path):
     }
     assert {r["id"] for r in main_after["postings"]} == expected_after
     assert {r["id"] for r in site_after["postings"]} == expected_after
+
+
+def _workday_result(rows, **extra):
+    return {
+        "board": "workday:citi/wd5/2", "ats": "workday", "ok": True, "complete": False, "error": None,
+        "requests": 1, "statuses": [200], "postings": rows, **extra,
+    }
+
+
+def _workday_posting(req, board="workday:citi/wd5/2"):
+    return {
+        "id": f"{board}:{req}", "company": "Citi", "title": "Software Intern", "location": "Tampa, FL",
+        "url": f"https://citi.wd5.myworkdayjobs.com/2/job/Tampa/Intern_{req}", "ats": "workday",
+        "ats_published_at": None, "ats_updated_at": None, "term_guess": None, "role_family": "SWE", "us_flag": "US",
+    }
+
+
+def test_first_capped_search_does_not_claim_old_postings_are_new():
+    state = empty_state()
+    sitemap = {"discovery_path": "sitemap", "sitemap_urls": 100}
+    search = {"discovery_path": "list", "sitemap_urls": 100, "capped_search": "ok"}
+    steps = [
+        ("08:00:00", [], sitemap),
+        ("08:30:00", [_workday_posting("R1000")], search),
+        ("14:30:00", [_workday_posting("R1000"), _workday_posting("R2000")], search),
+    ]
+    for time, rows, extra in steps:
+        state = apply_poll(state, [_workday_result(rows, **extra)], observed_at=f"2026-12-16T{time}Z")
+    exact = {pid.rsplit(":", 1)[-1]: rec["first_seen_exact"] for pid, rec in state["postings"].items()}
+    assert exact == {"R1000": False, "R2000": True}
+
+
+def test_dedupe_ignores_the_suffix_workday_adds_on_a_second_site(tmp_path):
+    registry = tmp_path / "boards.csv"
+    registry.write_text(
+        "company,ats,token/tenant+site,source,verified_ok,poll\n"
+        "Citi,workday,citi/wd5/2,curated,true,\nCiti,workday,citi/wd5/campus,extra_site,true,\n"
+    )
+    state = empty_state()
+    for board, req in (("workday:citi/wd5/2", "2604515"), ("workday:citi/wd5/campus", "2604515-1")):
+        row = {**_workday_result([_workday_posting(req, board)]), "board": board}
+        state = apply_poll(state, [row], observed_at="2026-12-16T08:00:00Z")
+    feed, _ = build_feeds(state, [], generated_at="2026-12-16T09:00:00Z", registry_path=registry)
+    assert [row["id"] for row in feed["postings"]] == ["workday:citi/wd5/2:2604515"]

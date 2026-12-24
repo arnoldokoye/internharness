@@ -16,9 +16,11 @@ from internharness.registry import (
 def test_workday_shards_cover_every_tenant_once():
     boards = load_registry()
     workday = [board for board in boards if board.ats == "workday"]
-    assert len(workday) == len({board.token.lower() for board in workday})
-    assert len(workday) >= 1543
-    assert sum(board.priority for board in workday) == 32
+    ranked = [board for board in workday if not board.extra_site]
+    assert len(ranked) == len({board.token.lower() for board in ranked})
+    assert len(ranked) >= 1543
+    assert sum(board.priority for board in ranked) == 32
+    assert len({board.key for board in workday}) == len(workday)
     fast_counts = Counter(board.ats for board in boards if board.ats != "workday")
     minimums = {
         "greenhouse": 777, "lever": 339, "ashby": 699, "smartrecruiters": 92, "workable": 79,

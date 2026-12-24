@@ -120,7 +120,10 @@ def apply_poll(
         last_success = prior["last_success_at"]
         if last_success and observed <= _parse_ts(last_success):
             continue
-        had_prior_success = bool(last_success)
+        # The first search of a capped sitemap finds postings that were already open, so their
+        # first-seen time is not exact.
+        first_capped_search = result.get("capped_search") == "ok" and not prior.get("capped_searched")
+        had_prior_success = bool(last_success) and not first_capped_search
         discovery_path = result.get("discovery_path")
         from_sitemap = discovery_path == "sitemap"
         # A Workday siteMap.xml can list only part of a board (some list 100 URLs),
@@ -132,6 +135,8 @@ def apply_poll(
         prior.update(ats=ats, last_success_at=observed_at, last_result_ids=sorted(ids), complete=complete)
         if isinstance(discovery_path, str) and discovery_path in {"sitemap", "list", "failed"}:
             prior["discovery_path"] = discovery_path
+        if result.get("capped_search") == "ok":
+            prior["capped_searched"] = True
         if advanced_boards is not None:
             advanced_boards.add(board)
         if complete:
