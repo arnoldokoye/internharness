@@ -493,7 +493,8 @@ def export_boards(
         ats = row["ats"].strip().lower()
         ident = row["token/tenant+site"].strip()
         new_poll = None
-        if SOURCE_TAG in row["source"].strip().split("|"):
+        source_tags = set(filter(None, (tag.strip() for tag in row["source"].split("|"))))
+        if "extra_site" not in source_tags and SOURCE_TAG in source_tags:
             try:
                 board = parse_board(row["company"].strip() or ident, ats, ident)
             except ValueError:

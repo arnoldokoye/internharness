@@ -133,3 +133,52 @@ def test_rotate_slot_selection_covers_rotating_boards_once_per_cycle(tmp_path):
         assert seen_counts[key] == 1
         board = next(b for b in boards if b.key == key)
         assert 0 <= rotate_slot(board) < ROTATE_SLOTS
+
+
+def test_workday_extra_site_loading_and_same_shard(tmp_path):
+    csv_path = tmp_path / "boards.csv"
+    csv_path.write_text(
+        "company,ats,token/tenant+site,source,verified_ok,poll\n"
+        # Ranked site is unverified, extra_site is verified -> extra_site must NOT replace ranked site.
+        "KLA,workday,kla/wd1/Search,curated,,\n"
+        "KLA,workday,kla/wd1/UR,extra_site,true,\n"
+        "KLA,workday,kla/wd1/AnnArbor,extra_site|curated,true,\n"
+        # Unverified extra_site is not loaded.
+        "KLA,workday,kla/wd1/Hidden,extra_site,false,\n"
+        "KLA,workday,kla/wd1/Blank,extra_site,,\n"
+        # Duplicate key as ranked site -> ranked site wins, no duplicate.
+        "Salesforce,workday,salesforce/wd12/External_Career_Site,curated,true,\n"
+        "Salesforce,workday,salesforce/wd12/External_Career_Site,extra_site,true,\n"
+        "Salesforce,workday,salesforce/wd12/Futureforce_Internships,extra_site,true,\n",
+        encoding="utf-8",
+    )
+    boards = load_registry(csv_path)
+    by_key = {b.key: b for b in boards}
+
+    assert set(by_key) == {
+        "workday:kla/wd1/search",
+        "workday:kla/wd1/ur",
+        "workday:kla/wd1/annarbor",
+        "workday:salesforce/wd12/external_career_site",
+        "workday:salesforce/wd12/futureforce_internships",
+    }
+    assert by_key["workday:kla/wd1/search"].extra_site is False
+    assert by_key["workday:kla/wd1/ur"].extra_site is True
+    assert by_key["workday:kla/wd1/annarbor"].extra_site is True
+    assert by_key["workday:salesforce/wd12/external_career_site"].extra_site is False
+    assert by_key["workday:salesforce/wd12/futureforce_internships"].extra_site is True
+
+    # All sites of a tenant stay in the same shard.
+    kla_shards = {shard_index(by_key[k], 8) for k in by_key if k.startswith("workday:kla/")}
+    sf_shards = {shard_index(by_key[k], 8) for k in by_key if k.startswith("workday:salesforce/")}
+    assert len(kla_shards) == 1
+    assert len(sf_shards) == 1
+
+    kla_shard = next(iter(kla_shards))
+    selected = select_boards(boards, providers=["workday"], shard=kla_shard, total=8)
+    selected_kla = {b.key for b in selected if b.token.lower() == "kla"}
+    assert selected_kla == {
+        "workday:kla/wd1/search",
+        "workday:kla/wd1/ur",
+        "workday:kla/wd1/annarbor",
+    }

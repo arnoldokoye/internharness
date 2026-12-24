@@ -53,6 +53,7 @@ class Board:
     site: str = ""
     priority: bool = False
     poll: str = "every"
+    extra_site: bool = False
 
     @property
     def key(self) -> str:
@@ -105,14 +106,25 @@ class Board:
         return "GET", urls[self.ats], None
 
 
-def parse_board(company: str, ats: str, identifier: str, *, poll: str = "every") -> Board:
+def parse_board(
+    company: str,
+    ats: str,
+    identifier: str,
+    *,
+    poll: str = "every",
+    extra_site: bool = False,
+) -> Board:
     parts = identifier.split("/")
     if ats == "workday":
         if (len(parts) != 3 or not WORKDAY_TENANT.fullmatch(parts[0])
                 or not WORKDAY_CLUSTER.fullmatch(parts[1]) or not BOARD_TOKEN.fullmatch(parts[2])):
             raise ValueError(f"invalid Workday endpoint {identifier!r}")
         token, cluster, site = parts
-        return Board(company, ats, token, cluster, site, token.lower() in PRIORITY_WORKDAY)
+        return Board(
+            company, ats, token, cluster, site,
+            token.lower() in PRIORITY_WORKDAY,
+            extra_site=extra_site,
+        )
     if not BOARD_TOKEN.fullmatch(parts[0]) or not (
         len(parts) == 1 or ats == "lever" and len(parts) == 2 and parts[1] == "eu"
     ):
@@ -127,6 +139,7 @@ def load_registry(path: str | Path | None = None) -> list[Board]:
     source = files("internharness").joinpath("boards.csv") if path is None else Path(path)
     boards: dict[str, Board] = {}
     workday: dict[str, tuple[tuple, Board]] = {}
+    extra_workday: dict[str, Board] = {}
     with source.open(encoding="utf-8-sig", newline="") as stream:
         rows = csv.DictReader(stream)
         fieldnames = rows.fieldnames or ()
@@ -147,14 +160,22 @@ def load_registry(path: str | Path | None = None) -> list[Board]:
             ):
                 raise ValueError(f"invalid board registry row {rows.line_num}")
             poll_tier = "every" if ats == "workday" or not raw_poll else raw_poll
-            board = parse_board(company, ats, row["token/tenant+site"].strip(), poll=poll_tier)
+            sources = set(filter(None, (tag.strip() for tag in row["source"].split("|"))))
+            is_extra = ats == "workday" and "extra_site" in sources
+            board = parse_board(
+                company, ats, row["token/tenant+site"].strip(), poll=poll_tier, extra_site=is_extra
+            )
             if ats != "workday":
                 if verified == "true":
                     boards.setdefault(board.key, board)
                 continue
 
+            if is_extra:
+                if verified == "true":
+                    extra_workday.setdefault(board.key, board)
+                continue
+
             # Match the spike's source preference when the tenant has no verified site.
-            sources = set(filter(None, row["source"].split("|")))
             public_listing = any(source not in {"boards_full", "harvested", "curated"} for source in sources)
             rank = ({"true": 0, "": 1, "false": 2}[verified],
                     not public_listing, "curated" not in sources, -len(sources), board.key)
@@ -162,6 +183,8 @@ def load_registry(path: str | Path | None = None) -> list[Board]:
             if tenant not in workday or rank < workday[tenant][0]:
                 workday[tenant] = rank, board
     boards.update((board.key, board) for _, board in workday.values())
+    for key, extra_board in extra_workday.items():
+        boards.setdefault(key, extra_board)
     return sorted(boards.values(), key=lambda board: (not board.priority, board.key))
 
 

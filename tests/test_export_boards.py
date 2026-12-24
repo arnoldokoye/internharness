@@ -307,3 +307,30 @@ def test_unverified_row_that_works_now_is_turned_back_on_once(tmp_path):
     ]
     assert exp.export_boards(db, registry, transport=transport)["reverified"] == 0
     assert registry.read_bytes() == first
+
+
+def test_export_boards_leaves_extra_site_rows_untouched(tmp_path):
+    registry = tmp_path / "boards.csv"
+    original = (
+        "company,ats,token/tenant+site,source,verified_ok,poll\n"
+        "KLA,workday,kla/wd1/Search,curated,true,\n"
+        "KLA,workday,kla/wd1/UR,extra_site,true,\n"
+        "Salesforce,workday,salesforce/wd12/External_Career_Site,curated,true,\n"
+        "Salesforce,workday,salesforce/wd12/Futureforce_Internships,extra_site|board_universe,true,\n"
+    )
+    registry.write_text(original, encoding="utf-8")
+    db = _make_db(tmp_path / "u.sqlite", [
+        ("1", "workday", "kla/wd1/UR", "KLA Corp", 1, 20, 10, 5),
+        ("2", "workday", "kla/wd1/AnotherSite", "KLA Corp", 1, 50, 20, 10),
+        ("3", "workday", "salesforce/wd12/Futureforce_Internships", "Salesforce", 1, 40, 15, 10),
+        ("4", "workday", "newco/wd5/Careers", "NewCo", 1, 30, 10, 5),
+    ])
+    stats = exp.export_boards(db, registry, transport=httpx.MockTransport(lambda r: httpx.Response(404)))
+    assert stats["added"] == 1
+    assert stats["refreshed"] == 0
+    assert stats["reverified"] == 0
+    lines = registry.read_text(encoding="utf-8").splitlines()
+    assert "KLA,workday,kla/wd1/UR,extra_site,true," in lines
+    assert "Salesforce,workday,salesforce/wd12/Futureforce_Internships,extra_site|board_universe,true," in lines
+    assert "NewCo,workday,newco/wd5/Careers,board_universe,true," in lines
+    assert not any("AnotherSite" in line for line in lines)
