@@ -3,3 +3,7 @@ public ATS endpoints. Each `source_key` identifies the original sample
 record, with minimal provider response shapes and page metadata matching
 each adapter's expected contract. The Ashby employment type represents the
 structured internship signal used to match that posting.
+
+`keyword_ats_payloads.json` holds trimmed, sanitized samples from Oracle,
+UKG, Eightfold, Amazon, and TikTok public search endpoints (descriptions
+shortened, personal contact fields omitted).

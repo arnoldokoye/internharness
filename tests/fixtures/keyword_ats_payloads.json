@@ -1,0 +1,424 @@
+{
+  "oracle": {
+    "board": [
+      "American Express",
+      "oracle",
+      "egug.fa.us2.oraclecloud.com/CX_1"
+    ],
+    "payload": {
+      "items": [
+        {
+          "TotalJobsCount": 3,
+          "requisitionList": [
+            {
+              "Id": "26018295",
+              "Title": "Sr Software Engineer II - Digital Banking",
+              "PostedDate": "2026-12-23",
+              "PrimaryLocation": "Phoenix, AZ, United States",
+              "PrimaryLocationCountry": "US",
+              "WorkplaceType": "Hybrid",
+              "ShortDescriptionStr": "",
+              "secondaryLocations": []
+            },
+            {
+              "Id": "26018134",
+              "Title": "Manager International Account Development H/F",
+              "PostedDate": "2026-12-23",
+              "PrimaryLocation": "Rueil-Malmaison, Ile-de-France, France",
+              "PrimaryLocationCountry": "FR",
+              "WorkplaceType": "Hybrid",
+              "ShortDescriptionStr": "",
+              "secondaryLocations": []
+            },
+            {
+              "Id": "20293667",
+              "Title": "Regional Sales Manager – South",
+              "PostedDate": "2026-12-24",
+              "PrimaryLocation": "Madrid, Spain",
+              "PrimaryLocationCountry": "ES",
+              "WorkplaceType": "",
+              "ShortDescriptionStr": "",
+              "secondaryLocations": [
+                {
+                  "Name": "Milano, Italy",
+                  "CountryCode": "IT"
+                },
+                {
+                  "Name": "Rome, Italy",
+                  "CountryCode": "IT"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "ukg": {
+    "board": [
+      "Melaleuca",
+      "ukg",
+      "recruiting2.ultipro.com/MEL1001MEL/d5ffce96-7247-41c4-831b-454b3454c233"
+    ],
+    "payload": {
+      "totalCount": 3,
+      "opportunities": [
+        {
+          "Id": "da1623df-5176-4008-9b62-c1c59dda63bf",
+          "Title": "Internship Summer 2027 - Software Development",
+          "JobCategoryName": "Information Technology",
+          "PostedDate": "2026-09-10T17:17:27.928Z",
+          "BriefDescription": "",
+          "Locations": [
+            {
+              "LocalizedName": "Global Headquarters",
+              "Address": {
+                "City": "Idaho Falls",
+                "State": {
+                  "Code": "ID",
+                  "Name": "Idaho"
+                },
+                "Country": {
+                  "Code": "USA",
+                  "Name": "United States"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "Id": "06b7fd8f-690d-4645-a0ff-a1900cef7bb1",
+          "Title": "Data Engineering/Data Science Summer Internship",
+          "JobCategoryName": "Information Services",
+          "PostedDate": "2026-10-27T20:19:45.104Z",
+          "BriefDescription": "",
+          "Locations": [
+            {
+              "LocalizedName": "PND Alford Building",
+              "Address": {
+                "City": "Newark",
+                "State": {
+                  "Code": "OH",
+                  "Name": "Ohio"
+                },
+                "Country": {
+                  "Code": "USA",
+                  "Name": "United States"
+                }
+              }
+            },
+            {
+              "LocalizedName": "PND Downtown Columbus",
+              "Address": {
+                "City": "Columbus",
+                "State": {
+                  "Code": "OH",
+                  "Name": "Ohio"
+                },
+                "Country": {
+                  "Code": "USA",
+                  "Name": "United States"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "Id": "cbaf799f-f70b-4828-a759-091257429a46",
+          "Title": "Wealth Management Advisor I",
+          "JobCategoryName": "Trust",
+          "PostedDate": "2026-12-23T15:46:28.487Z",
+          "BriefDescription": "",
+          "Locations": [
+            {
+              "LocalizedName": null,
+              "Address": {
+                "City": "Springfield",
+                "State": {
+                  "Code": "OH",
+                  "Name": "Ohio"
+                },
+                "Country": {
+                  "Code": "USA",
+                  "Name": "United States"
+                }
+              }
+            },
+            {
+              "LocalizedName": "Ohio Remote",
+              "Address": {
+                "City": null,
+                "State": {
+                  "Code": "OH",
+                  "Name": "Ohio"
+                },
+                "Country": {
+                  "Code": "USA",
+                  "Name": "United States"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "eightfold": {
+    "board": [
+      "Microsoft",
+      "eightfold",
+      "apply.careers.microsoft.com/microsoft.com"
+    ],
+    "payload": {
+      "status": 200,
+      "data": {
+        "count": 2,
+        "positions": [
+          {
+            "id": 1970393557049981,
+            "displayJobId": "200064359",
+            "name": "Research Intern - Machine Learning and Optimization - Redmond",
+            "locations": [
+              "United States, Washington, Redmond"
+            ],
+            "standardizedLocations": [
+              "Redmond, WA, US"
+            ],
+            "postedTs": 1793201011,
+            "department": "Research Sciences",
+            "workLocationOption": "onsite",
+            "positionUrl": "/careers/job/1970393557049981"
+          },
+          {
+            "id": 1970393557050039,
+            "displayJobId": "200064379",
+            "name": "Research Intern - MSR Systems Research Group - Redmond",
+            "locations": [
+              "United States, Washington, Redmond"
+            ],
+            "standardizedLocations": [
+              "Redmond, WA, US"
+            ],
+            "postedTs": 1793208480,
+            "department": "Research Sciences",
+            "workLocationOption": "onsite",
+            "positionUrl": "/careers/job/1970393557050039"
+          }
+        ]
+      }
+    }
+  },
+  "amazon": {
+    "board": [
+      "Amazon",
+      "amazon",
+      "amazon.jobs"
+    ],
+    "payload": {
+      "error": null,
+      "hits": 2,
+      "jobs": [
+        {
+          "id": "5612648a-dc42-49c6-a4b6-5383a7f15913",
+          "id_icims": "10630537",
+          "title": "2027 MBA Business Developer Summer Intern, Corporate Business Development (CorpBD)",
+          "city": "Seattle",
+          "state": "WA",
+          "country_code": "USA",
+          "location": "US, WA, Seattle",
+          "normalized_location": "Seattle, Washington, USA",
+          "locations": [
+            "{\"normalizedStateName\":\"Washington\",\"normalizedCountryCode\":\"USA\",\"city\":\"Seattle\",\"countryIso3a\":\"USA\",\"countryIso2a\":\"US\",\"locationNonStemming\":\"United States, WA, Seattle\",\"coordinates\":\"47.60357,-122.32945\",\"normalizedCountyName\":\"King\",\"type\":\"ONSITE\",\"normalizedCountryName\":\"United States\",\"normalizedLocation\":\"Seattle, Washington, USA\",\"location\":\"US, WA, Seattle\",\"region\":\"WA\",\"buildingCodeList\":[\"SEA32\"],\"normalizedCityName\":\"Seattle\"}"
+          ],
+          "posted_date": "December 16, 2026",
+          "job_category": "Business & Merchant Development",
+          "job_family": "Business/Merchant Development",
+          "job_path": "/en/jobs/10630537/2027-mba-business-developer-summer-intern-corporate-business-development-corpbd",
+          "description": "Amazon is seeking highly motivated MBA talent to join the Corporate Business Development group. CorpBD is part of a centralized Corporate Development team and is responsible for generating, managing, and executing some of Amazon’s most comp",
+          "basic_qualifications": "- Work 40 hours/week minimum and commit to a 12 week internship maximum<br/>- Experience effectively communicating complex concepts through written and verbal communication<br/>- Experience establishi",
+          "preferred_qualifications": "- 5+ years of experience developing, leading, negotiating and executing corporate and/or business transactions<br/>- 5+ years of relevant professional experienc"
+        },
+        {
+          "id": "822fb481-c399-4b85-b765-0dacc884816a",
+          "id_icims": "10633694",
+          "title": "Jr. Software Development Engineer - San Diego, CA, Jr. Developer Program",
+          "city": "San Diego",
+          "state": "CA",
+          "country_code": "USA",
+          "location": "US, CA, San Diego",
+          "normalized_location": "San Diego, California, USA",
+          "locations": [
+            "{\"normalizedStateName\":\"California\",\"normalizedCountryCode\":\"USA\",\"city\":\"San Diego\",\"countryIso3a\":\"USA\",\"countryIso2a\":\"US\",\"locationNonStemming\":\"United States, CA, San Diego\",\"coordinates\":\"32.71568,-117.16171\",\"normalizedCountyName\":\"San Diego\",\"type\":\"ONSITE\",\"normalizedCountryName\":\"United States\",\"normalizedLocation\":\"San Diego, California, USA\",\"location\":\"US, CA, San Diego\",\"region\":\"CA\",\"buildingCodeList\":[\"SAN13\"],\"normalizedCityName\":\"San Diego\"}"
+          ],
+          "posted_date": "December 18, 2026",
+          "job_category": "Software Development",
+          "job_family": "Apprentice Job Family",
+          "job_path": "/en/jobs/10633694/jr-software-development-engineer-san-diego-ca-jr-developer-program",
+          "description": "Ready to build the foundation of your software engineering career in a growth-focused program? Amazon is looking for highly motivated students to join the Jr. Developer Program (JDP). As a Jr. Software Development Engineer (Jr. SDE), you wi",
+          "basic_qualifications": "- Currently enrolled in an accredited college or university Bachelor's or Master's degree program.<br/>- Graduating December 2028 and beyond.<br/>- Majoring in Computer Science, Software Engineering, ",
+          "preferred_qualifications": "- Previous technical internship(s), if applicable.<br/>- Ability to effectively articulate technical challenges and solutions.<br/>- Ability to solve complex pr"
+        }
+      ]
+    }
+  },
+  "tiktok": {
+    "board": [
+      "TikTok",
+      "tiktok",
+      "lifeattiktok.com"
+    ],
+    "payload": {
+      "code": 0,
+      "message": "ok",
+      "data": {
+        "count": 3,
+        "job_post_list": [
+          {
+            "id": "7710030288166422789",
+            "code": "A134957",
+            "title": "TikTok Channel Sales Project Intern (GBS) - 2027 Start (MBA)",
+            "description": "The Scaled Growth team helps businesses and brands of all sizes succeed on TikTok, delivering efficient, repeatable sales and service programs so advertisers can learn, launch, and optimize campaigns with confidence.\n\nWe pair operational ex",
+            "requirement": "Minimum Qualification(s)\n- Current MBA candidate.\n- Able to intern for 12 months starting in 2027 Q1.\n- Strong analytical, financial, and structured problem-solving skills.\n- Comfort with spreadsheets",
+            "recruit_type": {
+              "id": "202",
+              "name": null,
+              "en_name": "Intern",
+              "i18n_name": "Intern"
+            },
+            "job_category": {
+              "id": "6704215882479962371",
+              "name": null,
+              "en_name": "Operations",
+              "i18n_name": "Operations",
+              "parent": null
+            },
+            "city_info": {
+              "code": "CT_1103355",
+              "location_type": 3,
+              "name": null,
+              "en_name": "San Jose",
+              "i18n_name": "San Jose",
+              "parent": {
+                "code": "ST_31",
+                "location_type": 2,
+                "name": null,
+                "en_name": "California",
+                "i18n_name": "California",
+                "parent": {
+                  "code": "CN_6",
+                  "location_type": 1,
+                  "name": null,
+                  "en_name": "United States of America",
+                  "i18n_name": "United States of America",
+                  "parent": null
+                }
+              }
+            },
+            "job_subject": {
+              "id": "7391494724038953254",
+              "name": null,
+              "en_name": "Project Intern",
+              "i18n_name": "Project Intern"
+            }
+          },
+          {
+            "id": "7716478717841738037",
+            "code": "A168183",
+            "title": "Creator/Campaign Operation Project Intern (TikTok-LIVE) - 2027 Start",
+            "description": "Team Introduction\nThe LIVE Operations team is obsessed with everything to do with TikTok LIVE. From content strategy, monetization, gifting, LIVE features, data analysis, creating campaigns and ensuring a fun and safe space for all of our L",
+            "requirement": "Minimum qualifications:\n1. Currently pursuing an Undergraduate in Business/Marketing/Communications or a related technical discipline\n2. Proficiency in Thai and fluency in English. Ability to adapt to",
+            "recruit_type": {
+              "id": "202",
+              "name": null,
+              "en_name": "Intern",
+              "i18n_name": "Intern"
+            },
+            "job_category": {
+              "id": "6704215882479962371",
+              "name": null,
+              "en_name": "Operations",
+              "i18n_name": "Operations",
+              "parent": null
+            },
+            "city_info": {
+              "code": "CT_98",
+              "location_type": 3,
+              "name": null,
+              "en_name": "Bangkok",
+              "i18n_name": "Bangkok",
+              "parent": {
+                "code": "ST_43",
+                "location_type": 2,
+                "name": null,
+                "en_name": "Bangkok",
+                "i18n_name": "Bangkok",
+                "parent": {
+                  "code": "CN_19",
+                  "location_type": 1,
+                  "name": null,
+                  "en_name": "Thailand",
+                  "i18n_name": "Thailand",
+                  "parent": null
+                }
+              }
+            },
+            "job_subject": {
+              "id": "7391494724038953254",
+              "name": null,
+              "en_name": "Project Intern",
+              "i18n_name": "Project Intern"
+            }
+          },
+          {
+            "id": "7709010334280943877",
+            "code": "A31338A",
+            "title": "Category Management Project Intern (TikTok Shop - CA Operation) - 2026 Start",
+            "description": "The US Operations team onboards sellers, drives business growth, improves user experience, and provides operations and sales support in the US market. We are organized into Category Management teams that acquire new brands and incubate and ",
+            "requirement": "Minimum Qualifications:\n- Enthusiasm for international e-commerce.\n- Currently enrolled in an undergraduate program, with strong data analysis and logical thinking skills.\n-  Reliable and responsible,",
+            "recruit_type": {
+              "id": "202",
+              "name": null,
+              "en_name": "Intern",
+              "i18n_name": "Intern"
+            },
+            "job_category": {
+              "id": "6704215882479962371",
+              "name": null,
+              "en_name": "Operations",
+              "i18n_name": "Operations",
+              "parent": null
+            },
+            "city_info": {
+              "code": "CT_242",
+              "location_type": 3,
+              "name": null,
+              "en_name": "Toronto",
+              "i18n_name": "Toronto",
+              "parent": {
+                "code": "ST_67",
+                "location_type": 2,
+                "name": null,
+                "en_name": "Ontario",
+                "i18n_name": "Ontario",
+                "parent": {
+                  "code": "CN_12",
+                  "location_type": 1,
+                  "name": null,
+                  "en_name": "Canada",
+                  "i18n_name": "Canada",
+                  "parent": null
+                }
+              }
+            },
+            "job_subject": {
+              "id": "7391494724038953254",
+              "name": null,
+              "en_name": "Project Intern",
+              "i18n_name": "Project Intern"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

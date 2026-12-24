@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import json
 import math
 import random
 import re
@@ -12,8 +13,9 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 
-from .classifiers import geography, is_internship, is_placeholder_location, role, term_values
+from .classifiers import classify_geography, geography, is_internship, is_placeholder_location, role, term_values
 from .registry import Board, extract_workday_req_key
+from .tags import MAX_DESCRIPTION_CHARS, html_to_text
 from .workday_sitemap import (
     SITEMAP_MAX_BYTES,
     SITEMAP_MAX_URLS,
@@ -33,12 +35,28 @@ _WORKDAY_CAPPED_SLOT_SALT = "workday-capped-search:"
 SMARTRECRUITERS_LIMIT = 100
 SMARTRECRUITERS_MAX_PAGES = 50
 WORKABLE_MAX_PAGES = 50
+ORACLE_LIMIT = 25
+ORACLE_MAX_PAGES = 10
+UKG_LIMIT = 50
+UKG_MAX_PAGES = 10
+EIGHTFOLD_MAX_PAGES = 20
+AMAZON_LIMIT = 100
+AMAZON_MAX_PAGES = 10
+TIKTOK_LIMIT = 100
+TIKTOK_MAX_PAGES = 10
+KEYWORD_SEARCH_ATS = frozenset({"oracle", "ukg", "eightfold", "amazon", "tiktok"})
+INLINE_DESCRIPTION_ATS = frozenset({"amazon", "tiktok"})
 RETRIES = 2
 MAX_RETRY_WAIT = 90
 COOLDOWN_HOST = "apply.workable.com"
 PLATFORM_BOARD_SLOTS = {
     "workday": 64,
     "workable": 4,
+    "oracle": 16,
+    "ukg": 16,
+    "eightfold": 8,
+    "amazon": 4,
+    "tiktok": 4,
 }
 DEFAULT_PLATFORM_BOARD_SLOTS = 16
 TRACKING_KEYS = {"gh_src", "source", "ref", "referrer", "lever-source", "fbclid", "gclid"}
@@ -120,18 +138,28 @@ class Network:
         self.limits[COOLDOWN_HOST] = asyncio.Semaphore(1)
         self.ready_at = defaultdict(float)
 
-    async def request_response(self, method, url, body, statuses, *, deep: bool = False, max_429=None):
+    async def request_response(
+        self,
+        method,
+        url,
+        body,
+        statuses,
+        *,
+        deep: bool = False,
+        max_429=None,
+        headers: dict[str, str] | None = None,
+    ):
         host = urlsplit(url).hostname
         loop = asyncio.get_running_loop()
         for attempt in range(RETRIES + 1):
             if deep:
                 async with self.deep_limits[host]:
                     response, status, delay, should_return, err_label = await self._attempt_request(
-                        host, loop, method, url, body, statuses, attempt
+                        host, loop, method, url, body, statuses, attempt, headers=headers
                     )
             else:
                 response, status, delay, should_return, err_label = await self._attempt_request(
-                    host, loop, method, url, body, statuses, attempt
+                    host, loop, method, url, body, statuses, attempt, headers=headers
                 )
             if should_return:
                 return response
@@ -144,7 +172,9 @@ class Network:
                 raise PollError(f"{label}, retry budget exhausted")
             await asyncio.sleep(delay)
 
-    async def _attempt_request(self, host, loop, method, url, body, statuses, attempt):
+    async def _attempt_request(
+        self, host, loop, method, url, body, statuses, attempt, *, headers: dict[str, str] | None = None
+    ):
         cluster = host_cluster_key(host)
         async with self.limits[host]:
             while (wait := max(self.ready_at[host], self.ready_at[cluster]) - loop.time()) > 0:
@@ -154,10 +184,10 @@ class Network:
             try:
                 if cluster and cluster != (host or "").lower():
                     async with self.cluster_limits[cluster], self.global_limit:
-                        response = await self.client.request(method, url, json=body)
+                        response = await self.client.request(method, url, json=body, headers=headers)
                 else:
                     async with self.global_limit:
-                        response = await self.client.request(method, url, json=body)
+                        response = await self.client.request(method, url, json=body, headers=headers)
             except httpx.HTTPError as error:
                 statuses.append(0)
                 return None, 0, retry_delay(None, attempt), False, type(error).__name__
@@ -174,8 +204,10 @@ class Network:
                 self.ready_at[host] = max(self.ready_at[host], loop.time() + delay)
             return response, status, delay, False, None
 
-    async def request(self, method, url, body, statuses, *, deep: bool = False):
-        response = await self.request_response(method, url, body, statuses, deep=deep)
+    async def request(
+        self, method, url, body, statuses, *, deep: bool = False, headers: dict[str, str] | None = None
+    ):
+        response = await self.request_response(method, url, body, statuses, deep=deep, headers=headers)
         if response.status_code != 200:
             raise PollError(f"HTTP {response.status_code}")
         try:
@@ -370,17 +402,107 @@ def detect_workday_intern_facets(payload, total: int) -> dict[str, list[str]]:
     return {}
 
 
+def _parse_month_day_year(value) -> str | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return datetime.strptime(value.strip(), "%B %d, %Y").date().isoformat()
+    except ValueError:
+        return None
+
+
+def _unix_seconds_to_ms(value):
+    if type(value) in (int, float) and value > 0:
+        return value * 1000 if value < 10**11 else value
+    return None
+
+
+def _location_with_country(name: str, country_code: str) -> str:
+    clean = name.strip()
+    cc = country_code.strip()
+    if not clean or not cc:
+        return clean
+    if classify_geography([clean]).flag != classify_geography([clean], cc).flag:
+        return f"{clean}, {cc}"
+    return clean
+
+
+def _tiktok_city_chain(city_info) -> tuple[str, str]:
+    parts: list[str] = []
+    country = ""
+    node = city_info
+    depth = 0
+    while isinstance(node, dict) and depth < 6:
+        label = (node.get("en_name") or node.get("i18n_name") or node.get("name") or "").strip()
+        if label and label not in parts:
+            parts.append(label)
+        parent = node.get("parent")
+        if node.get("location_type") == 1 or not isinstance(parent, dict):
+            if label:
+                country = label
+            break
+        node = parent
+        depth += 1
+    return ", ".join(parts), country
+
+
+def extract_listing_description(ats: str, row: dict) -> str | None:
+    """Extract plain-text description from listing responses that include full job text."""
+    if not isinstance(row, dict):
+        return None
+    parts: list[str] = []
+    if ats == "amazon":
+        for heading, field in (
+            (None, "description"),
+            ("Basic Qualifications", "basic_qualifications"),
+            ("Preferred Qualifications", "preferred_qualifications"),
+        ):
+            raw = row.get(field)
+            if isinstance(raw, str) and raw.strip():
+                chunk = html_to_text(raw, max_chars=MAX_DESCRIPTION_CHARS)
+                if chunk:
+                    parts.append(f"{heading}\n{chunk}" if heading else chunk)
+    elif ats == "tiktok":
+        for heading, field in (
+            (None, "description"),
+            ("Requirements", "requirement"),
+        ):
+            raw = row.get(field)
+            if isinstance(raw, str) and raw.strip():
+                chunk = html_to_text(raw, max_chars=MAX_DESCRIPTION_CHARS)
+                if chunk:
+                    parts.append(f"{heading}\n{chunk}" if heading else chunk)
+    else:
+        return None
+    combined = "\n\n".join(parts).strip()
+    return combined[:MAX_DESCRIPTION_CHARS] if combined else None
+
+
 def normalize(board: Board, row, *, observed_at: datetime | None = None):
     """Build one normalized posting, or return None for a filtered listing."""
     ats = board.ats
-    title = row.get("title") or row.get("text") or row.get("name")
+    title = row.get("title") or row.get("Title") or row.get("text") or row.get("name")
     if not isinstance(title, str) or not title.strip():
         raise PollError("listing without a title")
     title = title.strip()
     categories = as_object(row.get("categories"))
     employment = (
         categories.get("commitment"),
-        *(row.get(key) for key in ("employmentType", "typeOfEmployment", "employment_type", "type")),
+        *(
+            row.get(key)
+            for key in (
+                "employmentType",
+                "typeOfEmployment",
+                "employment_type",
+                "type",
+                "WorkerType",
+                "ContractType",
+                "JobType",
+                "JobSchedule",
+            )
+        ),
+        as_object(row.get("recruit_type")).get("en_name"),
+        as_object(row.get("job_subject")).get("en_name"),
     )
     if not is_internship(title, employment) or row.get("isListed") is False:
         return None
@@ -389,6 +511,7 @@ def normalize(board: Board, row, *, observed_at: datetime | None = None):
     country = ""
     key = identifier(row.get("id"))
     updated = row.get("updated_at") or row.get("updatedAt")
+    team = " ".join(str(categories.get(name) or "") for name in ("team", "department"))
 
     if ats == "greenhouse":
         locations = [place.get("name")]
@@ -418,6 +541,126 @@ def normalize(board: Board, row, *, observed_at: datetime | None = None):
         published = row.get("published")
         key = identifier(row.get("shortcode")) or key
         url = row.get("url") or (f"https://apply.workable.com/{board.token}/j/{key}/" if key else None)
+    elif ats == "oracle":
+        key = identifier(row.get("Id"))
+        url = f"https://{board.token}/hcmUI/CandidateExperience/en/sites/{board.site}/job/{key}" if key else None
+        published = row.get("PostedDate")
+        team = " ".join(str(row.get(k) or "") for k in ("JobFamily", "JobFunction", "Department"))
+        loc_pairs: list[tuple[str, str]] = []
+        primary_loc = row.get("PrimaryLocation")
+        primary_cc = str(row.get("PrimaryLocationCountry") or "").strip()
+        if isinstance(primary_loc, str) and primary_loc.strip():
+            loc_pairs.append((primary_loc.strip(), primary_cc))
+        for sec in as_list(row.get("secondaryLocations")):
+            if not isinstance(sec, dict):
+                continue
+            sec_name = sec.get("Name")
+            if isinstance(sec_name, str) and sec_name.strip():
+                loc_pairs.append((sec_name.strip(), str(sec.get("CountryCode") or "").strip()))
+        locations = [_location_with_country(name, cc) for name, cc in loc_pairs]
+        distinct_ccs = {cc.upper() for _, cc in loc_pairs if cc}
+        country = next(iter(distinct_ccs)) if len(distinct_ccs) == 1 else ""
+        if not locations and primary_cc:
+            workplace = str(row.get("WorkplaceType") or "").strip()
+            locations = [f"{workplace}, {primary_cc}" if workplace else primary_cc]
+            country = primary_cc
+    elif ats == "ukg":
+        key = identifier(row.get("Id"))
+        url = (
+            f"https://{board.token}/{board.wd}/JobBoard/{board.site}/OpportunityDetail?opportunityId={key}"
+            if key
+            else None
+        )
+        published = row.get("PostedDate")
+        team = str(row.get("JobCategoryName") or "")
+        locations = []
+        ukg_countries: set[str] = set()
+        for loc in as_list(row.get("Locations")):
+            if not isinstance(loc, dict):
+                continue
+            addr = as_object(loc.get("Address"))
+            city = str(addr.get("City") or "").strip()
+            state_obj = as_object(addr.get("State"))
+            state = str(state_obj.get("Code") or state_obj.get("Name") or "").strip()
+            country_obj = as_object(addr.get("Country"))
+            c_name = str(country_obj.get("Name") or "").strip()
+            c_code = str(country_obj.get("Code") or "").strip()
+            loc_name = str(loc.get("LocalizedName") or "").strip()
+            c_display = c_name or c_code
+            parts = [p for p in ((city or loc_name), state, c_display) if p]
+            if parts:
+                locations.append(", ".join(parts))
+            if c_code or c_name:
+                ukg_countries.add((c_code or c_name).upper())
+        country = next(iter(ukg_countries)) if len(ukg_countries) == 1 else ""
+    elif ats == "eightfold":
+        pos_url = row.get("positionUrl")
+        if not isinstance(pos_url, str) or not pos_url.startswith("/") or pos_url.startswith("//"):
+            raise PollError("Eightfold listing without positionUrl")
+        url = f"https://{board.token}{pos_url}"
+        published = _unix_seconds_to_ms(row.get("postedTs") or row.get("creationTs"))
+        team = str(row.get("department") or "")
+        raw_locs = [
+            loc.strip()
+            for loc in (as_list(row.get("standardizedLocations")) or as_list(row.get("locations")))
+            if isinstance(loc, str) and loc.strip()
+        ]
+        if str(row.get("workLocationOption") or "").strip().lower() == "remote":
+            if not raw_locs:
+                raw_locs = ["Remote"]
+            elif all("remote" not in loc.lower() for loc in raw_locs):
+                raw_locs = [
+                    f"Remote, {loc}" if loc.lower() in {"us", "usa", "united states", "united states of america"} else loc
+                    for loc in raw_locs
+                ]
+        locations = raw_locs
+    elif ats == "amazon":
+        key = identifier(row.get("id_icims")) or key
+        job_path = row.get("job_path")
+        if not isinstance(job_path, str) or not job_path.startswith("/") or job_path.startswith("//"):
+            raise PollError("Amazon listing without job_path")
+        url = f"https://www.amazon.jobs{job_path}"
+        published = _parse_month_day_year(row.get("posted_date")) or row.get("posted_date")
+        team = " ".join(str(x) for x in (row.get("job_category"), row.get("job_family")) if x)
+        parsed_locs: list[str] = []
+        amz_countries: set[str] = set()
+        for entry in as_list(row.get("locations")):
+            if isinstance(entry, str) and entry.strip().startswith("{"):
+                try:
+                    loc_obj = json.loads(entry)
+                except ValueError:
+                    continue
+                if isinstance(loc_obj, dict):
+                    norm = str(loc_obj.get("normalizedLocation") or loc_obj.get("location") or "").strip()
+                    if norm:
+                        parsed_locs.append(norm)
+                    cc = str(loc_obj.get("normalizedCountryCode") or loc_obj.get("countryIso3a") or "").strip()
+                    if cc:
+                        amz_countries.add(cc.upper())
+        if parsed_locs:
+            locations = parsed_locs
+        else:
+            locations = [row.get("normalized_location") or row.get("location")]
+        top_cc = str(row.get("country_code") or "").strip().upper()
+        if top_cc:
+            amz_countries.add(top_cc)
+        country = next(iter(amz_countries)) if len(amz_countries) == 1 else ""
+    elif ats == "tiktok":
+        url = f"https://lifeattiktok.com/search/{key}" if key else None
+        published = _unix_seconds_to_ms(row.get("publish_time"))
+        team = str(as_object(row.get("job_category")).get("en_name") or "")
+        locations = []
+        tt_countries: set[str] = set()
+        city_nodes = [row.get("city_info"), *as_list(row.get("city_list"))]
+        for node in city_nodes:
+            if not isinstance(node, dict):
+                continue
+            loc_str, c_name = _tiktok_city_chain(node)
+            if loc_str:
+                locations.append(loc_str)
+            if c_name:
+                tt_countries.add(c_name)
+        country = next(iter(tt_countries)) if len(tt_countries) == 1 else ""
     else:
         loc_text = row.get("locationsText")
         extra_locs = [loc for loc in as_list(row.get("additionalLocations")) if isinstance(loc, str) and loc.strip()]
@@ -438,7 +681,6 @@ def normalize(board: Board, row, *, observed_at: datetime | None = None):
         raise PollError("internship listing without a usable ID or URL")
     locations = list(dict.fromkeys(part.strip() for part in locations if isinstance(part, str) and part.strip()))
     terms = term_values(title)
-    team = " ".join(str(categories.get(name) or "") for name in ("team", "department"))
     return {
         "id": f"{board.key}:{key}",
         "company": board.company,
@@ -460,11 +702,35 @@ ROW_KEYS = {
     "smartrecruiters": "content",
     "workable": "results",
     "workday": "jobPostings",
+    "ukg": "opportunities",
+    "amazon": "jobs",
 }
 
 
 def rows_from(ats, payload):
-    rows = payload if ats == "lever" else as_object(payload).get(ROW_KEYS[ats])
+    if ats == "lever":
+        rows = payload
+    elif ats == "oracle":
+        items = as_object(payload).get("items")
+        if not isinstance(items, list):
+            raise PollError("invalid oracle jobs array")
+        if not items:
+            return []
+        first = items[0]
+        if not isinstance(first, dict):
+            raise PollError("invalid oracle jobs array")
+        rows = first.get("requisitionList")
+        if rows is None and first.get("TotalJobsCount") == 0:
+            return []
+    elif ats == "eightfold":
+        rows = as_object(as_object(payload).get("data")).get("positions")
+    elif ats == "tiktok":
+        obj = as_object(payload)
+        if obj.get("code") not in (None, 0):
+            raise PollError(f"TikTok error code {obj.get('code')}")
+        rows = as_object(obj.get("data")).get("job_post_list")
+    else:
+        rows = as_object(payload).get(ROW_KEYS[ats])
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
         raise PollError(f"invalid {ats} jobs array")
     return rows
@@ -477,6 +743,24 @@ def read_total(payload, key, *, required=True):
     if type(total) is not int or total < 0:
         raise PollError(f"invalid pagination total ({key})")
     return total
+
+
+def _keyword_total(ats: str, payload) -> int:
+    obj = as_object(payload)
+    if ats == "oracle":
+        items = as_list(obj.get("items"))
+        if not items:
+            return 0
+        return read_total(as_object(items[0]), "TotalJobsCount")
+    if ats == "ukg":
+        return read_total(obj, "totalCount")
+    if ats == "eightfold":
+        return read_total(as_object(obj.get("data")), "count")
+    if ats == "amazon":
+        return read_total(obj, "hits")
+    if ats == "tiktok":
+        return read_total(as_object(obj.get("data")), "count")
+    raise PollError(f"unsupported pagination ATS {ats}")
 
 
 def check_page(rows, expected):
@@ -623,6 +907,48 @@ async def fetch_rows(board, fetch, *, deep_cursors: dict[str, int] | None = None
             pages += 1
         if complete and total is not None:
             check_page(rows, total)
+    elif board.ats in {"oracle", "ukg", "amazon", "tiktok"}:
+        limits = {
+            "oracle": (ORACLE_LIMIT, ORACLE_MAX_PAGES),
+            "ukg": (UKG_LIMIT, UKG_MAX_PAGES),
+            "amazon": (AMAZON_LIMIT, AMAZON_MAX_PAGES),
+            "tiktok": (TIKTOK_LIMIT, TIKTOK_MAX_PAGES),
+        }
+        limit, max_pages = limits[board.ats]
+        total = _keyword_total(board.ats, payload)
+        check_page(rows, min(total, limit))
+        pages = 1
+        for offset in range(limit, total, limit):
+            if pages >= max_pages:
+                break
+            page, next_payload = await fetch(offset=offset)
+            if _keyword_total(board.ats, next_payload) != total:
+                raise PollError(f"{board.ats} pagination total changed")
+            check_page(page, min(total - offset, limit))
+            rows.extend(page)
+            pages += 1
+        complete = False
+    elif board.ats == "eightfold":
+        total = _keyword_total("eightfold", payload)
+        if total == 0:
+            check_page(rows, 0)
+        else:
+            if not rows:
+                raise PollError("incomplete eightfold page (0 rows)")
+            page_size = len(rows)
+            offset = page_size
+            pages = 1
+            while offset < total:
+                if pages >= EIGHTFOLD_MAX_PAGES:
+                    break
+                page, next_payload = await fetch(offset=offset)
+                if _keyword_total("eightfold", next_payload) != total:
+                    raise PollError("eightfold pagination total changed")
+                check_page(page, min(total - offset, page_size))
+                rows.extend(page)
+                offset += len(page)
+                pages += 1
+        complete = False
     return rows, complete, {}
 
 
@@ -661,10 +987,16 @@ async def poll_board(
     obs_time = observed_at or datetime.now(timezone.utc)
 
     async def fetch(*, deep: bool = False, **options):
-        payload = await network.request(*board.request(**options), statuses=statuses, deep=deep)
+        payload = await network.request(
+            *board.request(**options),
+            statuses=statuses,
+            deep=deep,
+            headers=board.request_headers(),
+        )
         return rows_from(board.ats, payload), payload
 
     postings = {}
+    descriptions: dict[str, str] = {}
     error = None
     complete = False
     next_cursors: dict[str, int] = {}
@@ -723,9 +1055,16 @@ async def poll_board(
             for row in raw_rows:
                 posting = normalize(board, row, observed_at=obs_time)
                 if posting is not None:
-                    postings.setdefault(posting["id"], posting)
+                    pid = posting["id"]
+                    if pid not in postings:
+                        postings[pid] = posting
+                        if board.ats in INLINE_DESCRIPTION_ATS:
+                            desc = extract_listing_description(board.ats, row)
+                            if desc:
+                                descriptions[pid] = desc
         except PollError as failure:
             postings.clear()
+            descriptions.clear()
             complete = False
             next_cursors = {}
             error = str(failure)
@@ -739,6 +1078,8 @@ async def poll_board(
         "requests": len(statuses),
         "statuses": statuses,
     }
+    if descriptions:
+        result["descriptions"] = descriptions
     if next_cursors:
         result["deep_cursors"] = next_cursors
     if discovery_path is not None:
