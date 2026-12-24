@@ -229,3 +229,25 @@ def test_site_category_audit_cases(title, expected):
 ])
 def test_geography_audit_cases(location, expected):
     assert geography([location]) == expected
+
+
+@pytest.mark.parametrize(("locations", "expected"), [
+    (["Madrid, MD"], "Non-US"),
+    (["Amsterdam, NH"], "Non-US"),
+    (["Madrid, MD (Hybrid)"], "Non-US"),
+    (["Office - Amsterdam, NH"], "Non-US"),
+    (["Madrid, MD; Amsterdam, NH"], "Non-US"),
+    (["Barcelona, ES; Madrid, MD"], "Non-US"),
+    (["Madrid, MD; Baltimore, MD"], "Mixed"),
+    (["Baltimore, MD"], "US"),
+    (["Rome, GA"], "US"),
+    (["Paris, TX"], "US"),
+    (["Dublin, CA"], "US"),
+    (["Amsterdam, NY"], "US"),
+])
+def test_madrid_md_and_amsterdam_nh_geography(locations, expected):
+    result = classify_geography(locations)
+    assert result.flag == expected
+    if expected == "Non-US":
+        assert result.states == ()
+        assert result.us_locations == ()

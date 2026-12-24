@@ -322,6 +322,8 @@ _MAJOR_FOREIGN_CITY_RE = re.compile(
 )
 
 _AMBIGUOUS_STATE_COUNTRY_CODES = frozenset({"CA", "DE", "IN", "CO", "IL", "ID"})
+# Foreign city + regional code pairs that collide with US state abbreviations (Madrid/Spain, North Holland/NL).
+_FOREIGN_CITY_REGION_PAIRS = frozenset({("madrid", "MD"), ("amsterdam", "NH")})
 _SPACE_STATE_STOPWORDS = frozenset({"OR", "IN", "ME", "HI", "OK", "ID", "LA", "DE"})
 _NON_CITY_PREFIX_WORDS = frozenset({
     "remote", "hybrid", "onsite", "on-site", "office", "headquarters", "campus", "area",
@@ -374,6 +376,13 @@ def _standalone_country_kind(token: str) -> str | None:
 def _lookup_foreign_city(name: str) -> str | None:
     k = city_key(name)
     return WORLD_CITIES.get(k) or MAJOR_FOREIGN_CITIES.get(k)
+
+
+def _is_foreign_city_region_pair(city: str, code: str) -> bool:
+    if (city_key(city), code) in _FOREIGN_CITY_REGION_PAIRS:
+        return True
+    tail = city_key(re.split(r"[-–—:/|]", city)[-1])
+    return (tail, code) in _FOREIGN_CITY_REGION_PAIRS
 
 
 def _find_foreign_city_in_text(text: str, *, include_major: bool = True) -> str | None:
@@ -441,8 +450,9 @@ def _extract_us_states_from_text(text: str) -> set[str]:
     for m in _CITY_COMMA_STATE_RE.finditer(text):
         st = m.group("state")
         if st in STATE_CODES_SET:
-            city_cc = _lookup_foreign_city(m.group("city"))
-            if not (st in _AMBIGUOUS_STATE_COUNTRY_CODES and city_cc == st):
+            city = m.group("city")
+            city_cc = _lookup_foreign_city(city)
+            if not (st in _AMBIGUOUS_STATE_COUNTRY_CODES and city_cc == st) and not _is_foreign_city_region_pair(city, st):
                 states.add(st)
     m_pre = _STATE_PREFIX_RE.match(text)
     if m_pre and m_pre.group("state") in STATE_CODES_SET:
@@ -459,7 +469,7 @@ def _extract_us_states_from_text(text: str) -> set[str]:
         city = m_sp.group("city").strip()
         has_zip = bool(re.search(rf"\b{st}\s+\d{{5}}\b", text))
         if has_zip or (st not in _SPACE_STATE_STOPWORDS and city.lower() not in _NON_CITY_PREFIX_WORDS):
-            if not (st in _AMBIGUOUS_STATE_COUNTRY_CODES and _lookup_foreign_city(city) == st):
+            if not (st in _AMBIGUOUS_STATE_COUNTRY_CODES and _lookup_foreign_city(city) == st) and not _is_foreign_city_region_pair(city, st):
                 states.add(st)
     return states
 
@@ -524,6 +534,7 @@ def _classify_single_part(part: str) -> tuple[str, set[str], str]:
     if (
         m_unambig_us
         and m_unambig_us.group("state") in STATE_CODES_SET - _AMBIGUOUS_STATE_COUNTRY_CODES
+        and not _is_foreign_city_region_pair(m_unambig_us.group("city"), m_unambig_us.group("state"))
         and not _foreign_country_in(text[m_unambig_us.end():])
         and not _FOREIGN_ISO3_RE.search(text[m_unambig_us.end():])
     ):
@@ -571,7 +582,7 @@ def _classify_single_part(part: str) -> tuple[str, set[str], str]:
             city = m.group("city").strip()
             city_cc = _lookup_foreign_city(city)
             if st in STATE_CODES_SET or st in US_TERRITORY_CODES_SET:
-                if st in _AMBIGUOUS_STATE_COUNTRY_CODES and city_cc == st:
+                if (st in _AMBIGUOUS_STATE_COUNTRY_CODES and city_cc == st) or _is_foreign_city_region_pair(city, st):
                     saw_foreign = True
                 else:
                     if st in STATE_CODES_SET:
@@ -629,7 +640,7 @@ def _classify_single_part(part: str) -> tuple[str, set[str], str]:
             and city.lower() not in _NON_CITY_PREFIX_WORDS
             and first_word not in _NON_CITY_PREFIX_WORDS
         ):
-            if st in _AMBIGUOUS_STATE_COUNTRY_CODES and _lookup_foreign_city(city) == st:
+            if (st in _AMBIGUOUS_STATE_COUNTRY_CODES and _lookup_foreign_city(city) == st) or _is_foreign_city_region_pair(city, st):
                 return "Non-US", set(), ""
             return "US", {st}, text
 
