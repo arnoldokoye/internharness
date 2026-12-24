@@ -83,7 +83,7 @@ node --test site/lib.test.mjs
 
 ## Poll tiers, deadlines, and board export
 
-`boards.csv` accepts an optional `poll` column with values `every` (or blank) and `rotate`. Workday rows ignore this column because AWS Lambda polls them on their own schedule.
+`boards.csv` accepts an optional `poll` column with values `every` (or blank) and `rotate`. Workday rows ignore this column because AWS Lambda polls them on their own schedule. Verified Workday rows tagged with `extra_site` in `source` load in addition to the tenant's ranked site in the same shard; `tools/export_boards.py` leaves them alone, and the published feeds (`v1.json`, `new_today.json`, `site_v1.json`) keep one listing per tenant requisition (preferring the ranked site, then earliest `first_seen_at`, then smaller ID).
 
 - **Rotation (`--rotate`).** When I pass `--rotate` to `python -m internharness poll`, I poll every `every`-tier board on each run plus the `rotate`-tier boards whose deterministic slot matches the current 30-minute window (`sha256(board.key) % 6`, a 3-hour cycle). Without `--rotate`, every matching board runs as before.
 - **Deadlines (`--max-seconds N`).** Passing `--max-seconds` bounds a poll run. In deadline mode each ATS platform gets its own board slots so a rate-limited host like Workable cannot hold back the other platforms, and every-run boards start before rotating ones. Boards that do not finish before the deadline are left out of the results file rather than recorded as failures, so `merge` leaves their open postings untouched. The GitHub Actions fast poll runs with `--rotate --max-seconds 600`.
@@ -108,5 +108,5 @@ Postings may also carry one optional field:
 
 - **Rule tags only so far.** Eligibility tags come from conservative deterministic rules. When a posting uses unusual phrasing or omits eligibility details, it stays unverified rather than guessing.
 - **GitHub Actions cron can run late.** The schedule is set to every 10 minutes, but GitHub can delay scheduled runs under heavy load.
-- **Large Workday tenants sweep incrementally.** Tenants with more than 100 matching roles use server-side intern facets when exposed and rotate through deeper pages across runs.
+- **Large Workday tenants sweep incrementally.** Tenants with more than 100 matching roles use server-side intern facets when exposed and rotate through deeper pages across runs. When a Workday `siteMap.xml` hits the 100-URL cap, I run the list search during that tenant's salted 6-hour slot (as an incomplete pass) and fall back to the sitemap result if the search fails.
 - **No live guarantee between polls.** A company can close a role right after a poll completes. Incomplete boards confirm closures via detail checks or after 21 days unseen.

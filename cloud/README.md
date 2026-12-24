@@ -2,6 +2,13 @@
 
 I run eight Workday shard polls in Lambda at :00 and :30 UTC. Workers stop
 starting boards with about 45 seconds left and save completed observations.
+When a Workday `siteMap.xml` returns exactly 100 URLs (a sitemap cap), I also
+run the list search during that tenant's salted 30-minute slot (one of 12 slots,
+about every 6 hours, spread across all 8 shards). If the search succeeds, I
+return those rows as an incomplete list pass so unseen postings stay open until
+the 21-day rule; if it fails, I keep the sitemap result. Verified `extra_site`
+rows in `boards.csv` load alongside a tenant's ranked site in the same shard
+and share its search slot.
 The coordinator signs the shards that finish before its deadline for one hour
 and always dispatches `poll.yml` on Workday ticks. It logs an error if none
 are available. At :15 and :45 UTC it dispatches a fast-only run if no
