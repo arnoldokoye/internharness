@@ -20,6 +20,7 @@ from .poll import poll_boards
 from .registry import ATS, load_registry, select_boards
 from .site_feed import build_site_feed
 from .state import apply_poll, extract_active_posting_ids, extract_deep_cursors, extract_open_boards, load_state
+from .tags import MAX_DESCRIPTION_CHARS
 from .workday_details import MAX_DETAILS_PER_SHARD, build_poll_metrics, valid_workday_details
 
 POSTING_FIELDS = {
@@ -153,6 +154,13 @@ def read_shard(path: Path, seen: set[str]) -> tuple[str, list[dict]]:
             if posting["id"] in posting_ids:
                 raise ValueError(f"{path}: duplicate posting {posting['id']}")
             posting_ids.add(posting["id"])
+        descriptions = row.get("descriptions")
+        if descriptions is not None:
+            if not isinstance(descriptions, dict) or any(
+                pid not in posting_ids or not isinstance(text, str) or len(text) > MAX_DESCRIPTION_CHARS
+                for pid, text in descriptions.items()
+            ):
+                raise ValueError(f"{path}: invalid descriptions on {board}")
     if detail_count > MAX_DETAILS_PER_SHARD:
         for row in data["results"]:
             row.pop("workday_details", None)
@@ -194,6 +202,13 @@ def valid_board_result(row) -> bool:
         and type(row.get("requests")) is int and row["requests"] >= 0
         and isinstance(row.get("postings"), list)
         and (row["ok"] or not row["postings"])
+        and (
+            "descriptions" not in row
+            or (
+                isinstance(row["descriptions"], dict)
+                and (row["ok"] or not row["descriptions"])
+            )
+        )
     )
 
 

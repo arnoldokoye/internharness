@@ -480,6 +480,12 @@ def _board_host_from_key(board_key: str) -> str:
         return "api.smartrecruiters.com"
     if ats == "workable":
         return "apply.workable.com"
+    if ats in {"oracle", "ukg", "eightfold"}:
+        return rest.split("/", 1)[0]
+    if ats == "amazon":
+        return "www.amazon.jobs"
+    if ats == "tiktok":
+        return "api.lifeattiktok.com"
     return board_key
 
 

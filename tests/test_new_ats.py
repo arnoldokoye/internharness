@@ -356,3 +356,140 @@ def test_pagination_caps_and_errors():
     assert res["complete"] is False
     assert res["requests"] == TIKTOK_MAX_PAGES
     assert len(res["postings"]) == TIKTOK_LIMIT * TIKTOK_MAX_PAGES
+
+
+def test_merge_enrich_feeds_and_closure_rules_for_new_ats(tmp_path):
+    from internharness.cli import main as cli_main
+    from internharness.enrich import enrich_state
+    from internharness.feed import validate_feed
+    from internharness.site_feed import validate_site_feed
+    from internharness.state import apply_poll, empty_state, load_state
+
+    oracle_board = parse_board("American Express", "oracle", "egug.fa.us2.oraclecloud.com/CX_1")
+    ukg_board = parse_board(*FIXTURES["ukg"]["board"])
+    ef_board = parse_board(*FIXTURES["eightfold"]["board"])
+    amz_board = parse_board(*FIXTURES["amazon"]["board"])
+    tt_board = parse_board(*FIXTURES["tiktok"]["board"])
+
+    oracle_payload = {
+        "items": [
+            {
+                "TotalJobsCount": 2,
+                "requisitionList": [
+                    {
+                        "Id": "26019999",
+                        "Title": "Software Engineering Intern - Summer 2027",
+                        "PostedDate": "2026-12-24",
+                        "PrimaryLocation": "Phoenix, AZ, United States",
+                        "PrimaryLocationCountry": "US",
+                        "secondaryLocations": [],
+                    },
+                    {
+                        "Id": "26019998",
+                        "Title": "Software Engineering Intern - Paris",
+                        "PostedDate": "2026-12-24",
+                        "PrimaryLocation": "Paris",
+                        "PrimaryLocationCountry": "FR",
+                        "secondaryLocations": [],
+                    },
+                ],
+            }
+        ]
+    }
+    payload_by_host = {
+        "egug.fa.us2.oraclecloud.com": oracle_payload,
+        "recruiting2.ultipro.com": FIXTURES["ukg"]["payload"],
+        "apply.careers.microsoft.com": FIXTURES["eightfold"]["payload"],
+        "www.amazon.jobs": FIXTURES["amazon"]["payload"],
+        "api.lifeattiktok.com": FIXTURES["tiktok"]["payload"],
+    }
+    results = run_poll(
+        [oracle_board, ukg_board, ef_board, amz_board, tt_board],
+        lambda req: httpx.Response(200, json=payload_by_host[req.url.host]),
+    )
+    assert all(r["ok"] and r["complete"] is False for r in results)
+
+    shard_path = tmp_path / "fast.json"
+    shard_path.write_text(
+        json.dumps({"schema_version": 1, "observed_at": "2026-12-24T12:00:00Z", "results": results}),
+        encoding="utf-8",
+    )
+    state_path = tmp_path / "state.json"
+    feed_dir = tmp_path / "feed"
+    rc = cli_main(["merge", str(shard_path), "--state", str(state_path), "--feed-dir", str(feed_dir)])
+    assert rc == 0
+
+    main_feed = json.loads((feed_dir / "v1.json").read_text(encoding="utf-8"))
+    site_feed = json.loads((feed_dir / "site_v1.json").read_text(encoding="utf-8"))
+    assert validate_feed(main_feed)
+    assert validate_site_feed(site_feed)
+    # Foreign postings (Paris, Bangkok, Toronto) must stay out of site_v1.json.
+    site_ids = {row["id"] for row in site_feed["postings"]}
+    assert f"{oracle_board.key}:26019999" in site_ids
+    assert f"{oracle_board.key}:26019998" not in site_ids
+    assert "tiktok:lifeattiktok.com:7716478717841738037" not in site_ids
+    assert "tiktok:lifeattiktok.com:7709010334280943877" not in site_ids
+
+    # Enrich must tag Amazon & TikTok from listing descriptions (0 HTTP requests)
+    # and leave Oracle/UKG/Eightfold pending without crashing or retrying.
+    state = load_state(state_path)
+    def fail_if_called(request):
+        raise AssertionError(f"unexpected HTTP request during enrich: {request.url}")
+
+    enriched_state, cache, stats = asyncio.run(
+        enrich_state(
+            state,
+            {},
+            observed_at="2026-12-24T12:05:00Z",
+            transport=httpx.MockTransport(fail_if_called),
+        )
+    )
+    assert stats["requests"] == 0
+    assert stats["errors"] == 0
+    assert stats["backlog_remaining"] == 0
+    amz_pid = "amazon:amazon.jobs:10630537"
+    tt_pid = "tiktok:lifeattiktok.com:7710030288166422789"
+    assert enriched_state["postings"][amz_pid]["tag_status"] == "rules"
+    assert "inline_description" not in enriched_state["postings"][amz_pid]
+    assert amz_pid in cache
+    assert enriched_state["postings"][tt_pid]["tag_status"] == "rules"
+    assert "inline_description" not in enriched_state["postings"][tt_pid]
+    assert tt_pid in cache
+    assert enriched_state["postings"][f"{oracle_board.key}:26019999"]["tag_status"] == "pending"
+    assert enriched_state["postings"][f"{ef_board.key}:1970393557049981"]["tag_status"] == "pending"
+
+    # Failed, skipped, or partial (complete=False) polls must never close postings immediately.
+    # 1) Failed poll:
+    after_fail = apply_poll(
+        enriched_state,
+        [{"board": oracle_board.key, "ats": "oracle", "ok": False, "complete": False, "postings": [], "requests": 1}],
+        observed_at="2026-12-25T12:00:00Z",
+    )
+    assert after_fail["postings"][f"{oracle_board.key}:26019999"]["closed_at"] is None
+
+    # 2) Skipped board (not in results):
+    after_skip = apply_poll(after_fail, [], observed_at="2026-12-26T12:00:00Z")
+    assert after_skip["postings"][f"{oracle_board.key}:26019999"]["closed_at"] is None
+
+    # 3) Partial/keyword poll where posting drops out (complete=False) on day 1 and day 2:
+    after_drop_1 = apply_poll(
+        after_skip,
+        [{"board": oracle_board.key, "ats": "oracle", "ok": True, "complete": False, "postings": [], "requests": 1}],
+        observed_at="2026-12-27T12:00:00Z",
+    )
+    after_drop_2 = apply_poll(
+        after_drop_1,
+        [{"board": oracle_board.key, "ats": "oracle", "ok": True, "complete": False, "postings": [], "requests": 1}],
+        observed_at="2026-12-28T12:00:00Z",
+    )
+    assert after_drop_2["postings"][f"{oracle_board.key}:26019999"]["closed_at"] is None
+    assert after_drop_2["postings"][f"{oracle_board.key}:26019999"]["missing_count"] == 0
+
+    # 4) After 21 days unseen (2026-12-24 -> 2027-01-14), the 21-day stale rule closes it.
+    after_21d = apply_poll(
+        after_drop_2,
+        [{"board": oracle_board.key, "ats": "oracle", "ok": True, "complete": False, "postings": [], "requests": 1}],
+        observed_at="2027-01-14T12:00:00Z",
+    )
+    assert after_21d["postings"][f"{oracle_board.key}:26019999"]["closed_at"] == "2027-01-14T12:00:00Z"
+

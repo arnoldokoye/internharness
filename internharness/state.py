@@ -131,6 +131,7 @@ def apply_poll(
         # fall back to the stale rule below.
         complete = bool(result.get("complete", True)) and not from_sitemap
         rows = result.get("postings", [])
+        descriptions = result.get("descriptions") if isinstance(result.get("descriptions"), dict) else {}
         ids = {row["id"] for row in rows}
         prior.update(ats=ats, last_success_at=observed_at, last_result_ids=sorted(ids), complete=complete)
         if isinstance(discovery_path, str) and discovery_path in {"sitemap", "list", "failed"}:
@@ -192,6 +193,9 @@ def apply_poll(
                     rec["seed_published_at"] = seed_published
                 if from_sitemap:
                     rec["title_source"] = "sitemap"
+                inline_desc = descriptions.get(pid)
+                if isinstance(inline_desc, str) and inline_desc.strip():
+                    rec["inline_description"] = inline_desc
                 postings[pid] = rec
                 active[pid] = rec
             else:
@@ -254,6 +258,15 @@ def apply_poll(
                 rec.setdefault("first_seen_exact", False)
                 rec.setdefault("tags", {})
                 rec.setdefault("tag_status", "pending")
+                inline_desc = descriptions.get(pid)
+                if isinstance(inline_desc, str) and inline_desc.strip():
+                    desc_sha = hashlib.sha256(inline_desc.encode("utf-8")).hexdigest()
+                    if (
+                        reopened
+                        or rec.get("tag_status", "pending") == "pending"
+                        or rec.get("description_sha256") != desc_sha
+                    ):
+                        rec["inline_description"] = inline_desc
                 active[pid] = rec
     return out
 

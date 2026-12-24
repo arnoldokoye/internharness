@@ -49,6 +49,7 @@ DETAIL_CLOSURE_RECHECK_HOURS = 6
 MAX_WORKDAY_DETAIL_ATTEMPTS = 5
 CACHE_RETENTION_DAYS = 90
 BATCH_ATS = frozenset({"greenhouse", "lever", "ashby"})
+DETAIL_ATS = frozenset({"smartrecruiters", "workable", "workday"})
 
 _SR_UUID_PREFIX_RE = re.compile(
     r"^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)",
@@ -155,6 +156,18 @@ def _board_from_key(board_key: str, ats: str, sample_url: str, boards_by_key: di
             if segs and segs[0].lower() == token.lower():
                 token = segs[0]
         return Board(company=token, ats=ats, token=token)
+    if ats in {"oracle", "eightfold"}:
+        parts = suffix.split("/", 1)
+        return Board(company=parts[0], ats=ats, token=parts[0], site=parts[1] if len(parts) > 1 else "")
+    if ats == "ukg":
+        parts = suffix.split("/", 2)
+        return Board(
+            company=parts[0],
+            ats=ats,
+            token=parts[0],
+            wd=parts[1] if len(parts) > 1 else "",
+            site=parts[2] if len(parts) > 2 else "",
+        )
     return Board(company=suffix, ats=ats, token=suffix)
 
 
@@ -806,6 +819,16 @@ async def enrich_state(
         rec["listing_hash"] = lhash
 
         board_key = rec["board"]
+        inline_desc = rec.pop("inline_description", None)
+        if isinstance(inline_desc, str) and inline_desc.strip():
+            text = inline_desc[:MAX_DESCRIPTION_CHARS]
+            sha = sha256_text(text)
+            existing = out_cache.get(pid)
+            if existing is None or existing.get("sha256") != sha:
+                out_cache[pid] = {"id": pid, "sha256": sha, "fetched_at": now_ts, "text": text}
+            _apply_tags_to_record(rec, text, sha=sha, lhash=lhash, timestamp=now_ts)
+            tagged_from_cache += 1
+
         is_unseen_incomplete = posting["ats"] != "workday" and _needs_detail_closure(
             rec, boards_state.get(board_key, {}), now_dt,
         )
@@ -840,7 +863,7 @@ async def enrich_state(
             continue
         if ats in BATCH_ATS and needs_desc:
             batch_work[board_key].append((rec["first_seen_at"], pid, is_unseen_incomplete))
-        elif ats not in BATCH_ATS:
+        elif ats in DETAIL_ATS:
             prio_ts = rec["first_seen_at"] if (needs_desc or needs_provisional) else (rec.get("detail_checked_at") or rec["last_seen_at"])
             prio_rank = 0 if needs_provisional else 1
             detail_work.append(((prio_rank, prio_ts), pid, needs_desc or needs_provisional, is_unseen_incomplete))
