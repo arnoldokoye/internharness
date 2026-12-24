@@ -325,7 +325,7 @@ def run_enrich(args) -> None:
     if args.feed_dir is not None:
         meta_counts = _meta_counts_for_enrich(new_state, args.feed_dir)
         main_feed, today_feed = build_feeds(
-            new_state, [], generated_at=ts, meta_counts=meta_counts
+            new_state, [], generated_at=ts, meta_counts=meta_counts, registry_path=args.registry
         )
         write_json(args.feed_dir / "v1.json", main_feed)
         write_json(args.feed_dir / "new_today.json", today_feed)

@@ -1,10 +1,10 @@
 """Allowlisted public feed generation and validation."""
 from collections import Counter
 from copy import deepcopy
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from .registry import ATS
+from .registry import ATS, load_registry
 from .workday_details import valid_description_source
 from .tags import (
     CITIZENSHIP_VALUES,
@@ -30,11 +30,82 @@ TAG_ENTRY_FIELDS = frozenset({"v", "src", "ev"})
 EASTERN = ZoneInfo("America/New_York")
 
 
-def _aware_date(value):
+def _parse_utc(value: str) -> datetime:
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise ValueError("timestamps must include a timezone")
-    return parsed.astimezone(EASTERN).date()
+    return parsed.astimezone(timezone.utc)
+
+
+def _aware_date(value):
+    return _parse_utc(value).astimezone(EASTERN).date()
+
+
+def _workday_dedupe_parts(pid: str) -> tuple[str, str, str] | None:
+    """Return (board_key, tenant, req_key) for a Workday posting ID, or None."""
+    if not pid.startswith("workday:") or pid.count(":") < 2:
+        return None
+    ats, rest = pid.split(":", 1)
+    board_suffix, _ = rest.split(":", 1)
+    board_key = f"{ats}:{board_suffix}"
+    parts = board_suffix.split("/")
+    if len(parts) < 3 or not parts[0]:
+        return None
+    req_key = pid.rsplit(":", 1)[-1]
+    if not req_key:
+        return None
+    return board_key, parts[0].lower(), req_key
+
+
+def _ranked_workday_boards(registry_path=None) -> set[str]:
+    return {
+        board.key
+        for board in load_registry(registry_path)
+        if board.ats == "workday" and not board.extra_site
+    }
+
+
+def _dedupe_workday_rows(
+    rows: list[dict],
+    ranked_boards: set[str] | None = None,
+    *,
+    registry_path=None,
+) -> list[dict]:
+    """Keep one listing per Workday (tenant, req_key) across different sites of the same tenant."""
+    grouped: dict[tuple[str, str], list[tuple[int, str, dict]]] = {}
+    for idx, row in enumerate(rows):
+        if row.get("ats") != "workday":
+            continue
+        parts = _workday_dedupe_parts(row.get("id", ""))
+        if parts is None:
+            continue
+        board_key, tenant, req_key = parts
+        grouped.setdefault((tenant, req_key), []).append((idx, board_key, row))
+
+    cross_site_groups = [
+        entries for entries in grouped.values()
+        if len({board_key for _, board_key, _ in entries}) > 1
+    ]
+    if not cross_site_groups:
+        return rows
+
+    ranked = _ranked_workday_boards(registry_path) if ranked_boards is None else ranked_boards
+    dropped_indices: set[int] = set()
+    for entries in cross_site_groups:
+        winner = min(
+            entries,
+            key=lambda item: (
+                0 if item[1] in ranked else 1,
+                _parse_utc(item[2]["first_seen_at"]),
+                item[2]["id"],
+            ),
+        )
+        winner_board = winner[1]
+        for idx, board_key, _ in entries:
+            if board_key != winner_board:
+                dropped_indices.add(idx)
+
+    return [row for idx, row in enumerate(rows) if idx not in dropped_indices]
 
 
 def validate_tags(tags):
@@ -164,7 +235,15 @@ def _board_counts(state, results, generated_at):
     return totals, oks
 
 
-def build_feeds(state, results, *, generated_at, meta_counts=None):
+def build_feeds(
+    state,
+    results,
+    *,
+    generated_at,
+    meta_counts=None,
+    ranked_workday_boards=None,
+    registry_path=None,
+):
     if meta_counts is not None:
         boards_ok, boards_total = meta_counts
         meta = {
@@ -212,6 +291,8 @@ def build_feeds(state, results, *, generated_at, meta_counts=None):
             daily_rows.append(row)
         if not rec.get("closed_at"):
             live_rows.append(row)
+    live_rows = _dedupe_workday_rows(live_rows, ranked_workday_boards, registry_path=registry_path)
+    daily_rows = _dedupe_workday_rows(daily_rows, ranked_workday_boards, registry_path=registry_path)
     live_rows.sort(key=lambda r: (r["first_seen_at"], r["id"]))
     daily_rows.sort(key=lambda r: (r["first_seen_at"], r["id"]))
     main = {"meta": meta, "postings": live_rows}

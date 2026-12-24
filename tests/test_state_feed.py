@@ -2,6 +2,7 @@ import pytest
 
 from internharness import cli
 from internharness.feed import build_feeds, validate_feed, validate_tags
+from internharness.site_feed import build_site_feed
 from internharness.state import STALE_DAYS, apply_poll, close_posting, close_stale_postings, empty_state, load_state
 
 ROW = {
@@ -309,3 +310,102 @@ def test_board_counts_include_boards_polled_by_other_runs():
     main, _ = build_feeds(state, fast_only, generated_at=now)
     assert main["meta"]["boards_total"] == {"greenhouse": 1, "workday": 3}
     assert main["meta"]["boards_ok"] == {"greenhouse": 1, "workday": 1}
+
+
+def test_workday_cross_site_feed_dedupe_and_close_fallback(tmp_path):
+    registry = tmp_path / "boards.csv"
+    registry.write_text(
+        "company,ats,token/tenant+site,source,verified_ok,poll\n"
+        "KLA,workday,kla/wd1/Search,curated,true,\n"
+        "KLA,workday,kla/wd1/UR,extra_site,true,\n"
+        "KLA,workday,kla/wd1/AnnArbor,extra_site,true,\n"
+        "Boeing,workday,boeing/wd1/External,curated,true,\n",
+        encoding="utf-8",
+    )
+
+    def wd_row(board: str, req: str, *, company: str = "KLA", title: str = "Software Engineering Intern"):
+        _, _, rest = board.partition(":")
+        tenant, wd, site = rest.split("/")
+        return {
+            "id": f"{board}:{req}",
+            "company": company,
+            "title": title,
+            "location": "Milpitas, CA",
+            "url": f"https://{tenant}.{wd}.myworkdayjobs.com/{site}/job/Milpitas-CA/SWE_{req}",
+            "ats": "workday",
+            "ats_published_at": None,
+            "ats_updated_at": None,
+            "term_guess": None,
+            "role_family": "SWE",
+            "us_flag": "US",
+        }
+
+    ranked = "workday:kla/wd1/search"
+    extra_ur = "workday:kla/wd1/ur"
+    extra_aa = "workday:kla/wd1/annarbor"
+    other_tenant = "workday:boeing/wd1/external"
+
+    state = empty_state()
+    # 1. Extra site sees R100 earlier than ranked site; ranked site must still win.
+    state = observe(state, "10:00:00", rows=[wd_row(extra_ur, "R100")], board=extra_ur, ats="workday")
+    state = observe(state, "11:00:00", rows=[wd_row(ranked, "R100")], board=ranked, ats="workday")
+    # 2. Two extra sites see R200 at different times -> earliest first_seen_at wins.
+    state = observe(state, "10:30:00", rows=[wd_row(extra_ur, "R100"), wd_row(extra_ur, "R200")], board=extra_ur, ats="workday")
+    state = observe(state, "12:00:00", rows=[wd_row(extra_aa, "R200")], board=extra_aa, ats="workday")
+    # 3. Two extra sites see R300 at the exact same timestamp -> smaller id wins (annarbor < ur).
+    state = observe(
+        state,
+        "13:00:00",
+        rows=[wd_row(extra_ur, "R100"), wd_row(extra_ur, "R200"), wd_row(extra_ur, "R300")],
+        board=extra_ur,
+        ats="workday",
+    )
+    state = observe(
+        state,
+        "13:00:00",
+        rows=[wd_row(extra_aa, "R200"), wd_row(extra_aa, "R300")],
+        board=extra_aa,
+        ats="workday",
+    )
+    # 4. Different tenant with same requisition key R100 must NOT be deduped.
+    state = observe(
+        state,
+        "11:00:00",
+        rows=[wd_row(other_tenant, "R100", company="Boeing")],
+        board=other_tenant,
+        ats="workday",
+    )
+
+    # State keeps every site's record.
+    assert f"{ranked}:R100" in state["postings"]
+    assert f"{extra_ur}:R100" in state["postings"]
+
+    main, today = build_feeds(
+        state, [], generated_at="2026-12-16T14:00:00Z", registry_path=registry
+    )
+    site = build_site_feed(main, state)
+
+    expected_ids = {
+        f"{ranked}:R100",
+        f"{extra_ur}:R200",
+        f"{extra_aa}:R300",
+        f"{other_tenant}:R100",
+    }
+    assert {r["id"] for r in main["postings"]} == expected_ids
+    assert {r["id"] for r in today["postings"]} == expected_ids
+    assert {r["id"] for r in site["postings"]} == expected_ids
+
+    # When the shown (ranked) posting closes, the extra_site posting shows in v1.json and site_v1.json.
+    assert close_posting(state, f"{ranked}:R100", closed_at="2026-12-17T10:00:00Z")
+    main_after, _ = build_feeds(
+        state, [], generated_at="2026-12-17T12:00:00Z", registry_path=registry
+    )
+    site_after = build_site_feed(main_after, state)
+    expected_after = {
+        f"{extra_ur}:R100",
+        f"{extra_ur}:R200",
+        f"{extra_aa}:R300",
+        f"{other_tenant}:R100",
+    }
+    assert {r["id"] for r in main_after["postings"]} == expected_after
+    assert {r["id"] for r in site_after["postings"]} == expected_after
