@@ -10,7 +10,7 @@ from pathlib import Path
 
 ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "workable", "workday")
 POLL_TIERS = ("every", "rotate")
-ROTATE_SLOTS = 12
+ROTATE_SLOTS = 6
 ROTATE_SLOT_SECONDS = 1800
 BOARD_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 WORKDAY_TENANT = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")

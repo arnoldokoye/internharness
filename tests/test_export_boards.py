@@ -96,7 +96,7 @@ def test_export_replaces_guessed_names_filters_bad_and_sets_tiers(tmp_path):
         if url == "https://boards-api.greenhouse.io/v1/boards/stripe":
             return httpx.Response(200, json={"name": "Stripe"})
         if url == "https://boards-api.greenhouse.io/v1/boards/clean_tok":
-            return httpx.Response(200, json={"name": "Acme Demo Corp"})
+            return httpx.Response(200, json={"name": "Acme Demo"})
         if url == "https://boards-api.greenhouse.io/v1/boards/latestco":
             return httpx.Response(200, json={"name": "Latest Systems"})
         if url == "https://jobs.ashbyhq.com/onepass":
@@ -267,3 +267,22 @@ def test_export_429_retries_and_dry_run_and_no_db_path_in_output(tmp_path, capsy
     assert "us_tech" not in out
     assert "greenhouse=1" in out
     assert "every=1" in out
+
+
+@pytest.mark.parametrize("name,token,expected", [
+    ("", "leverdemo-8", True), ("Parkdepot", "salesdemo-jr", True), ("", "agodasandbox", True),
+    ("Arevon", "arevonenergyimpltest", True), ("UiPath", "demo.uipath.com", True), ("Acme Demo", "acme", True),
+    ("Sandbox VR", "sandboxvr", False), ("SandboxAQ", "sandboxaq", False), ("TestGorilla", "testgorilla", False),
+    ("Blueprint Test Prep", "blueprinttestprep", False), ("Demostack", "demostack", False),
+])
+def test_test_boards_are_told_apart_from_real_companies(name, token, expected):
+    assert exp.is_test_board(name, token) is expected
+
+
+def test_duplicate_and_repost_boards_are_not_exported(tmp_path):
+    registry = tmp_path / "boards.csv"
+    registry.write_text("company,ats,token/tenant+site,source,verified_ok\nA,lever,a,curated,true\n")
+    db = _make_db(tmp_path / "u.sqlite", [("k", "greenhouse", "c3iot", "C3 AI", 1, 60, 20, 3)])
+    stats = exp.export_boards(db, registry, transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"name": "C3 AI"})))
+    assert stats["added"] == 0
+    assert stats["skips"] == {"duplicate_or_repost_board": 1}

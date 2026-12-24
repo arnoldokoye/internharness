@@ -427,7 +427,7 @@ def test_poll_max_seconds_omits_unfinished_and_prints_left_out_count(tmp_path, m
 
 
 def test_rotation_deadline_and_failure_never_close_or_count_misses(tmp_path, monkeypatch):
-    from internharness.registry import ROTATE_SLOT_SECONDS, rotate_slot
+    from internharness.registry import ROTATE_SLOT_SECONDS, ROTATE_SLOTS, rotate_slot
     from internharness.state import close_stale_postings
 
     reg = tmp_path / "boards.csv"
@@ -485,7 +485,7 @@ def test_rotation_deadline_and_failure_never_close_or_count_misses(tmp_path, mon
 
     # Pick an epoch where ashby:rotco is NOT in the active rotation slot.
     rot_board = Board("RotCo", "ashby", "rotco", poll="rotate")
-    off_slot = (rotate_slot(rot_board) + 1) % 12
+    off_slot = (rotate_slot(rot_board) + 1) % ROTATE_SLOTS
     off_epoch = off_slot * ROTATE_SLOT_SECONDS
     monkeypatch.setattr("internharness.registry.time.time", lambda: off_epoch)
 

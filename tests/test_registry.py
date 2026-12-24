@@ -123,11 +123,11 @@ def test_rotate_slot_selection_covers_rotating_boards_once_per_cycle(tmp_path):
         for board in selected:
             seen_counts[board.key] += 1
 
-    # Every-run and Workday boards appear in all 12 slots.
+    # Every-run and Workday boards appear in every slot.
     assert seen_counts["greenhouse:every-gh"] == ROTATE_SLOTS
     assert seen_counts["lever:every-blank"] == ROTATE_SLOTS
     assert seen_counts["workday:wdco/wd5/careers"] == ROTATE_SLOTS
-    # Every rotating board appears in exactly 1 of the 12 slots.
+    # Every rotating board appears in exactly one slot.
     for i in range(40):
         key = f"ashby:rot-{i}"
         assert seen_counts[key] == 1

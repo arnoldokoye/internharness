@@ -85,7 +85,7 @@ node --test site/lib.test.mjs
 
 `boards.csv` accepts an optional `poll` column with values `every` (or blank) and `rotate`. Workday rows ignore this column because AWS Lambda polls them on their own schedule.
 
-- **Rotation (`--rotate`).** When I pass `--rotate` to `python -m internharness poll`, I poll every `every`-tier board on each run plus the `rotate`-tier boards whose deterministic slot matches the current 30-minute window (`sha256(board.key) % 12`, a 6-hour cycle). Without `--rotate`, every matching board runs as before.
+- **Rotation (`--rotate`).** When I pass `--rotate` to `python -m internharness poll`, I poll every `every`-tier board on each run plus the `rotate`-tier boards whose deterministic slot matches the current 30-minute window (`sha256(board.key) % 6`, a 3-hour cycle). Without `--rotate`, every matching board runs as before.
 - **Deadlines (`--max-seconds N`).** Passing `--max-seconds` bounds a poll run. In deadline mode each ATS platform gets its own board slots so a rate-limited host like Workable cannot hold back the other platforms, and every-run boards start before rotating ones. Boards that do not finish before the deadline are left out of the results file rather than recorded as failures, so `merge` leaves their open postings untouched. The GitHub Actions fast poll runs with `--rotate --max-seconds 600`.
 - **Export tool (`tools/export_boards.py`).** To add verified boards from a read-only SQLite database into `boards.csv`, I run:
 

@@ -39,13 +39,19 @@ MAX_429_RETRIES = 2
 
 _TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 _ASHBY_SUFFIX_RE = re.compile(r"\s+jobs$", re.I)
-_TEST_WORD_RE = re.compile(
-    r"(?<![a-z0-9])(?:test|demo|sandbox|staging|example)(?![a-z0-9])",
+# Real companies use these words too (Sandbox VR, Blueprint Test Prep), so names count only when they end with one.
+_TEST_NAME_RE = re.compile(r"(?:^|[^a-z0-9])(?:test|demo|sandbox|staging|example)$", re.I)
+_TEST_TOKEN_RE = re.compile(
+    r"^(?:test|demo|sandbox|staging|example)(?:[^a-z0-9]|$)|(?:[^a-z0-9]|impl)(?:test|staging|example)$"
+    r"|(?:demo|sandbox)$|^(?:lever|sales)demo",
     re.I,
 )
+# A second board for a company already listed, and services that repost other employers' jobs.
+_SKIP_BOARDS = frozenset({"greenhouse:c3iot", "lever:jobgether", "workable:weekday-1"})
 _GENERIC_TITLES = frozenset({
     "jobs",
     "careers",
+    "internships",
     "not found",
     "page not found",
     "404",
@@ -94,8 +100,8 @@ def is_generic_name(name: str) -> bool:
     return low.startswith(("404 ", "page not found", "not found"))
 
 
-def is_test_board(text: str) -> bool:
-    return bool(_TEST_WORD_RE.search(text))
+def is_test_board(name: str = "", token: str = "") -> bool:
+    return bool(_TEST_NAME_RE.search(name) or _TEST_TOKEN_RE.search(token))
 
 
 def poll_tier_for(ats: str, us_tech: int) -> str:
@@ -406,8 +412,11 @@ def export_boards(
         if board.key in existing_keys:
             skips["already_in_registry"] += 1
             continue
-        if is_test_board(token):
+        if is_test_board(token=token.split("/")[0]):
             skips["test_board"] += 1
+            continue
+        if board.key in _SKIP_BOARDS:
+            skips["duplicate_or_repost_board"] += 1
             continue
 
         cand = Candidate(board=board, token_raw=token, db_company=company, jobs=jobs, us_tech=us_tech)
