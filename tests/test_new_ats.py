@@ -493,3 +493,58 @@ def test_merge_enrich_feeds_and_closure_rules_for_new_ats(tmp_path):
     )
     assert after_21d["postings"][f"{oracle_board.key}:26019999"]["closed_at"] == "2027-01-14T12:00:00Z"
 
+
+def test_consumers_history_apply_export_and_workflow():
+    from internharness.agent.apply import KNOWN_ATS, detect_ats
+    from internharness.history import map_url_to_posting_id
+    from tools.export_boards import Candidate, fetch_company_names
+
+    # history URL mapping
+    assert map_url_to_posting_id(
+        "https://egug.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/26019999"
+    ) == ("oracle", "oracle:egug.fa.us2.oraclecloud.com/cx_1:26019999")
+    assert map_url_to_posting_id(
+        "https://recruiting2.ultipro.com/MEL1001MEL/JobBoard/d5ffce96-7247-41c4-831b-454b3454c233/"
+        "OpportunityDetail?opportunityId=da1623df-5176-4008-9b62-c1c59dda63bf"
+    ) == (
+        "ukg",
+        "ukg:recruiting2.ultipro.com/mel1001mel/d5ffce96-7247-41c4-831b-454b3454c233:da1623df-5176-4008-9b62-c1c59dda63bf",
+    )
+    assert map_url_to_posting_id(
+        "https://apply.careers.microsoft.com/careers/job/1970393557049981"
+    ) == ("eightfold", None)
+    assert map_url_to_posting_id(
+        "https://www.amazon.jobs/en/jobs/10630537/2027-mba-intern"
+    ) == ("amazon", "amazon:amazon.jobs:10630537")
+    assert map_url_to_posting_id(
+        "https://lifeattiktok.com/search/7710030288166422789"
+    ) == ("tiktok", "tiktok:lifeattiktok.com:7710030288166422789")
+
+    # apply.detect_ats
+    for ats in ("oracle", "ukg", "eightfold", "amazon", "tiktok"):
+        assert ats in KNOWN_ATS
+    assert detect_ats({"url": "https://egug.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/1"}) == "oracle"
+    assert detect_ats({"url": "https://vaneck.rec.pro.ukg.net/VAN1502VEAC/JobBoard/x/OpportunityDetail?opportunityId=1"}) == "ukg"
+    assert detect_ats({"url": "https://nvidia.eightfold.ai/careers/job/1"}) == "eightfold"
+    assert detect_ats({"url": "https://apply.careers.microsoft.com/careers/job/1"}) == "eightfold"
+    assert detect_ats({"url": "https://www.amazon.jobs/en/jobs/1/intern"}) == "amazon"
+    assert detect_ats({"url": "https://lifeattiktok.com/search/1"}) == "tiktok"
+
+    # export_boards safely resolves names from DB without HTTP for the five new ATS
+    cands = [
+        Candidate(parse_board("Amex", "oracle", "egug.fa.us2.oraclecloud.com/CX_1"), "egug.fa.us2.oraclecloud.com/CX_1", "American Express", 5, 2),
+        Candidate(parse_board("Amazon", "amazon", "amazon.jobs"), "amazon.jobs", "Amazon", 10, 5),
+        Candidate(parse_board("TikTok", "tiktok", "lifeattiktok.com"), "lifeattiktok.com", "TikTok", 10, 5),
+    ]
+    names, skips = asyncio.run(fetch_company_names(cands))
+    assert names["oracle:egug.fa.us2.oraclecloud.com/cx_1"] == "American Express"
+    assert names["amazon:amazon.jobs"] == "Amazon"
+    assert names["tiktok:lifeattiktok.com"] == "TikTok"
+    assert not skips
+
+    # workflow fast poll includes all five systems
+    poll_yml = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "poll.yml").read_text(encoding="utf-8")
+    for ats in ("oracle", "ukg", "eightfold", "amazon", "tiktok"):
+        assert f" {ats}" in poll_yml
+
+

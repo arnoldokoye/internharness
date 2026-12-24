@@ -29,7 +29,7 @@ I'm Arnold Okoye, a data sciences student at Penn State. I built InternHarness b
 
 ## What makes it different
 
-- **Straight from the source.** Listings come from the companies' own job boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable and Workday), so you see a posting soon after the company puts it up.
+- **Straight from the source.** Listings come from the companies' own job boards (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday, Oracle, UKG, Eightfold, Amazon and TikTok), so you see a posting soon after the company puts it up.
 - **Filtered by who can apply.** Citizenship, visa sponsorship, OPT/CPT, export-control (US persons only) rules, graduation year, degree level, major, location and more. Every tag links to the exact sentence in the posting, so you can check it yourself.
 - **Ranked for you, with reasons.** Your AI shows the roles that fit your skills and explains why, with quotes from the posting.
 - **Your information stays yours.** Your profile and stories live in a folder on your computer. They go to the AI you choose and never to me or to InternHarness.

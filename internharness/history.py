@@ -9,7 +9,19 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from .registry import ATS, BOARD_TOKEN, WORKDAY_CLUSTER, WORKDAY_TENANT, extract_workday_req_key, load_registry
+from .registry import (
+    ATS,
+    BOARD_TOKEN,
+    EIGHTFOLD_CUSTOM_HOSTS,
+    EIGHTFOLD_HOST,
+    ORACLE_HOST,
+    UKG_GUID,
+    UKG_HOST,
+    WORKDAY_CLUSTER,
+    WORKDAY_TENANT,
+    extract_workday_req_key,
+    load_registry,
+)
 
 _GREENHOUSE_HOST_RE = re.compile(r"^(?:job-)?boards(?:\.[a-z0-9-]+)?\.greenhouse\.io$")
 _WORKDAY_JOBS_HOST_RE = re.compile(r"^([a-z0-9][a-z0-9-]*)\.(wd[0-9]+)\.myworkdayjobs\.com$")
@@ -151,6 +163,47 @@ def map_url_to_posting_id(url: str) -> tuple[str | None, str | None]:
 
     if "myworkday" in host:
         return "workday", None
+
+    # Oracle Cloud HCM
+    if ORACLE_HOST.fullmatch(host):
+        lower_segs = [s.lower() for s in segs]
+        if "sites" in lower_segs and "job" in lower_segs:
+            s_idx = lower_segs.index("sites")
+            j_idx = lower_segs.index("job")
+            if s_idx + 1 < len(segs) and j_idx + 1 < len(segs) and s_idx < j_idx:
+                site, job_id = segs[s_idx + 1], segs[j_idx + 1]
+                if BOARD_TOKEN.fullmatch(site) and job_id:
+                    return "oracle", f"oracle:{host}/{site.lower()}:{job_id}"
+        return "oracle", None
+
+    # UKG / UltiPro
+    if UKG_HOST.fullmatch(host):
+        if len(segs) >= 4 and segs[1].lower() == "jobboard":
+            tenant, guid = segs[0], segs[2]
+            qs = parse_qs(parts.query)
+            opp_id = (qs.get("opportunityId") or qs.get("opportunityid") or [""])[0].strip()
+            if BOARD_TOKEN.fullmatch(tenant) and UKG_GUID.fullmatch(guid) and opp_id:
+                return "ukg", f"ukg:{host}/{tenant.lower()}/{guid.lower()}:{opp_id}"
+        return "ukg", None
+
+    # Eightfold (domain parameter is not reliably encoded in the public job URL)
+    if host in EIGHTFOLD_CUSTOM_HOSTS or EIGHTFOLD_HOST.fullmatch(host):
+        return "eightfold", None
+
+    # Amazon Jobs
+    if host in {"amazon.jobs", "www.amazon.jobs"}:
+        lower_segs = [s.lower() for s in segs]
+        if "jobs" in lower_segs:
+            j_idx = lower_segs.index("jobs")
+            if j_idx + 1 < len(segs) and segs[j_idx + 1]:
+                return "amazon", f"amazon:amazon.jobs:{segs[j_idx + 1]}"
+        return "amazon", None
+
+    # TikTok Careers
+    if host in {"lifeattiktok.com", "www.lifeattiktok.com"}:
+        if len(segs) >= 2 and segs[0].lower() == "search" and segs[1]:
+            return "tiktok", f"tiktok:lifeattiktok.com:{segs[1]}"
+        return "tiktok", None
 
     return None, None
 

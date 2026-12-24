@@ -29,6 +29,11 @@ KNOWN_ATS = (
     "workday",
     "smartrecruiters",
     "workable",
+    "oracle",
+    "ukg",
+    "eightfold",
+    "amazon",
+    "tiktok",
     "icims",
 )
 
@@ -328,6 +333,16 @@ def detect_ats(row: dict) -> str:
         return "smartrecruiters"
     if "workable.com" in host:
         return "workable"
+    if host.endswith(".oraclecloud.com"):
+        return "oracle"
+    if host.endswith(".ultipro.com") or host.endswith(".rec.pro.ukg.net"):
+        return "ukg"
+    if host.endswith(".eightfold.ai") or host in {"apply.careers.microsoft.com", "explore.jobs.netflix.net"}:
+        return "eightfold"
+    if host in {"amazon.jobs", "www.amazon.jobs"}:
+        return "amazon"
+    if host in {"lifeattiktok.com", "www.lifeattiktok.com"}:
+        return "tiktok"
     if "icims.com" in host:
         return "icims"
     return "other"

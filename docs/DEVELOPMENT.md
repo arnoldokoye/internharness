@@ -6,7 +6,7 @@ This page is for people who want to run the pipeline, change the code, or check 
 
 ```text
   ~3,500 public ATS boards
-  (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday)
+  (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Workday, Oracle, UKG, Eightfold, Amazon, TikTok)
                |
                v
   +-----------------------------+

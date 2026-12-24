@@ -48,6 +48,7 @@ _TEST_TOKEN_RE = re.compile(
 )
 # A second board for a company already listed, and services that repost other employers' jobs.
 _SKIP_BOARDS = frozenset({"greenhouse:c3iot", "lever:jobgether", "workable:weekday-1"})
+_FETCH_NAME_ATS = frozenset({"greenhouse", "lever", "ashby", "smartrecruiters", "workable"})
 _GENERIC_TITLES = frozenset({
     "jobs",
     "careers",
@@ -203,7 +204,7 @@ async def fetch_company_names(
 
     to_fetch: list[Candidate] = []
     for cand in candidates:
-        if cand.board.ats == "workday":
+        if cand.board.ats not in _FETCH_NAME_ATS:
             name = clean_name(cand.db_company)
             if not name:
                 skips["empty_name"] += 1
