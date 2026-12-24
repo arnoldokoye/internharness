@@ -1,6 +1,7 @@
 """Poll public ATS boards and normalize their internship and co-op postings."""
 
 import asyncio
+import hashlib
 import math
 import random
 import re
@@ -25,6 +26,10 @@ from .workday_sitemap import (
 WORKDAY_LIMIT = 20
 WORKDAY_MAX_PAGES = 5
 WORKDAY_DEEP_PAGES_PER_RUN = 10
+WORKDAY_SITEMAP_CAP = 100
+WORKDAY_CAPPED_SEARCH_SLOTS = 12
+WORKDAY_CAPPED_SEARCH_SLOT_SECONDS = 1800
+_WORKDAY_CAPPED_SLOT_SALT = "workday-capped-search:"
 SMARTRECRUITERS_LIMIT = 100
 SMARTRECRUITERS_MAX_PAGES = 50
 WORKABLE_MAX_PAGES = 50
@@ -51,6 +56,25 @@ def host_cluster_key(host: str | None) -> str:
     low = host.lower()
     m = _WORKDAY_CLUSTER_HOST_RE.match(low)
     return m.group(1) if m else low
+
+
+def workday_capped_search_slot(board: Board, slots: int = WORKDAY_CAPPED_SEARCH_SLOTS) -> int:
+    """Assign a Workday tenant to a salted search slot independent of shard_index."""
+    if slots < 1:
+        raise ValueError("slot count must be positive")
+    digest = hashlib.sha256(f"{_WORKDAY_CAPPED_SLOT_SALT}{board.token.lower()}".encode()).digest()
+    return int.from_bytes(digest, "big") % slots
+
+
+def is_workday_capped_search_slot(
+    board: Board,
+    observed_at: datetime,
+    slots: int = WORKDAY_CAPPED_SEARCH_SLOTS,
+) -> bool:
+    """Return True when observed_at falls in this Workday tenant's capped-sitemap search slot."""
+    obs = observed_at if observed_at.tzinfo is not None else observed_at.replace(tzinfo=timezone.utc)
+    current_slot = int(obs.timestamp() // WORKDAY_CAPPED_SEARCH_SLOT_SECONDS) % slots
+    return workday_capped_search_slot(board, slots) == current_slot
 
 
 class PollError(ValueError):
@@ -647,6 +671,7 @@ async def poll_board(
     discovery_path: str | None = None
     sitemap_urls: int | None = None
     sitemap_candidates: int | None = None
+    capped_search: str | None = None
 
     if board.ats == "workday":
         try:
@@ -674,6 +699,24 @@ async def poll_board(
                 next_cursors = {}
                 error = str(failure)
                 discovery_path = "failed"
+        else:
+            if sitemap_urls == WORKDAY_SITEMAP_CAP and is_workday_capped_search_slot(board, obs_time):
+                try:
+                    raw_rows, _, next_cursors = await fetch_rows(
+                        board, fetch, deep_cursors=deep_cursors
+                    )
+                    list_postings = {}
+                    for row in raw_rows:
+                        posting = normalize(board, row, observed_at=obs_time)
+                        if posting is not None:
+                            list_postings.setdefault(posting["id"], posting)
+                    postings = list_postings
+                    complete = False
+                    discovery_path = "list"
+                    capped_search = "ok"
+                except PollError:
+                    next_cursors = {}
+                    capped_search = "failed"
     else:
         try:
             raw_rows, complete, next_cursors = await fetch_rows(board, fetch, deep_cursors=deep_cursors)
@@ -703,6 +746,8 @@ async def poll_board(
     if sitemap_urls is not None:
         result["sitemap_urls"] = sitemap_urls
         result["sitemap_candidates"] = sitemap_candidates or 0
+    if capped_search is not None:
+        result["capped_search"] = capped_search
     return result
 
 

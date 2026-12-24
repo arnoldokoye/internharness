@@ -3,7 +3,7 @@
 import asyncio
 import gzip
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import httpx
 import pytest
@@ -12,12 +12,24 @@ from cloud import worker
 from internharness import cli
 from internharness.enrich import build_workday_backlog, enrich_state
 from internharness.feed import build_feeds, validate_feed
-from internharness.poll import MAX_RETRY_WAIT, canonical_url, normalize, poll_boards
-from internharness.registry import Board
+from internharness.poll import (
+    MAX_RETRY_WAIT,
+    WORKDAY_CAPPED_SEARCH_SLOTS,
+    WORKDAY_CAPPED_SEARCH_SLOT_SECONDS,
+    WORKDAY_SITEMAP_CAP,
+    canonical_url,
+    is_workday_capped_search_slot,
+    normalize,
+    poll_boards,
+    workday_capped_search_slot,
+)
+from internharness.registry import Board, load_registry, shard_index
 from internharness.state import (
     apply_poll,
+    close_stale_postings,
     empty_state,
     extract_active_posting_ids,
+    extract_deep_cursors,
     extract_open_boards,
 )
 from internharness.workday_details import HostTokenBucket, build_poll_metrics, valid_workday_details
@@ -955,3 +967,301 @@ def test_partial_sitemap_never_closes_open_postings():
         state = apply_poll(state, partial, observed_at=f"2026-12-18T{hour}:00:00Z")
     assert all(rec["closed_at"] is None for rec in state["postings"].values())
     assert all(rec["missing_count"] == 0 for rec in state["postings"].values())
+
+
+def _sitemap_locs(board: Board, count: int, *, intern_ids: tuple[str, ...] = ("R1",)) -> list[str]:
+    locs = [
+        f"https://{board.host}/{board.site}/job/Austin-TX/Software-Engineering-Intern_{req}"
+        for req in intern_ids
+    ]
+    for i in range(len(locs), count):
+        locs.append(f"https://{board.host}/{board.site}/job/Austin-TX/Senior-Accountant_FULL{i}")
+    return locs
+
+
+def _time_for_slot(board: Board, *, match: bool) -> datetime:
+    slot = workday_capped_search_slot(board)
+    target = slot if match else (slot + 1) % WORKDAY_CAPPED_SEARCH_SLOTS
+    base_epoch = 1_700_000_000
+    base_slot = int(base_epoch // WORKDAY_CAPPED_SEARCH_SLOT_SECONDS) % WORKDAY_CAPPED_SEARCH_SLOTS
+    delta_slots = (target - base_slot) % WORKDAY_CAPPED_SEARCH_SLOTS
+    return datetime.fromtimestamp(
+        base_epoch + delta_slots * WORKDAY_CAPPED_SEARCH_SLOT_SECONDS,
+        tz=timezone.utc,
+    )
+
+
+def test_capped_sitemap_runs_list_search_when_slot_current():
+    board = Board("Boeing", "workday", "boeing", "wd1", "EXTERNAL_CAREERS")
+    obs = _time_for_slot(board, match=True)
+    sitemap_xml = _wrap_sitemap(_sitemap_locs(board, WORKDAY_SITEMAP_CAP, intern_ids=("R1", "R99")))
+    seen_requests: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_requests.append((request.method, str(request.url)))
+        if str(request.url).endswith("/siteMap.xml"):
+            return httpx.Response(200, content=sitemap_xml, headers={"content-type": "application/xml"})
+        body = json.loads(request.content.decode())
+        if body["searchText"] == "intern":
+            return httpx.Response(
+                200,
+                json={
+                    "total": 2,
+                    "jobPostings": [
+                        {
+                            "title": "Software Engineering Intern, Summer 2027",
+                            "externalPath": "/job/Seattle-WA/Software-Engineering-Intern_R1",
+                            "locationsText": "Seattle, WA",
+                            "postedOn": "Posted 2 Days Ago",
+                        },
+                        {
+                            "title": "Flight Test Intern",
+                            "externalPath": "/job/Everett-WA/Flight-Test-Intern_R200",
+                            "locationsText": "Everett, WA",
+                            "postedOn": "Posted Today",
+                        },
+                    ],
+                },
+            )
+        return httpx.Response(200, json={"total": 0, "jobPostings": []})
+
+    result, = asyncio.run(
+        poll_boards([board], transport=httpx.MockTransport(handler), observed_at=obs)
+    )
+    assert result["ok"] is True
+    assert result["complete"] is False
+    assert result["discovery_path"] == "list"
+    assert result["capped_search"] == "ok"
+    assert result["sitemap_urls"] == WORKDAY_SITEMAP_CAP
+    assert result["sitemap_candidates"] == 2
+    assert cli.valid_board_result(result)
+    assert any(method == "POST" and url.endswith("/jobs") for method, url in seen_requests)
+
+    by_id = {p["id"]: p for p in result["postings"]}
+    assert set(by_id) == {f"{board.key}:R1", f"{board.key}:R200"}
+    assert f"{board.key}:R99" not in by_id
+    assert by_id[f"{board.key}:R1"]["title"] == "Software Engineering Intern, Summer 2027"
+    assert by_id[f"{board.key}:R1"]["location"] == "Seattle, WA"
+    assert by_id[f"{board.key}:R200"]["title"] == "Flight Test Intern"
+
+
+def test_capped_sitemap_skips_search_when_slot_not_current():
+    board = Board("Boeing", "workday", "boeing", "wd1", "EXTERNAL_CAREERS")
+    obs = _time_for_slot(board, match=False)
+    sitemap_xml = _wrap_sitemap(_sitemap_locs(board, WORKDAY_SITEMAP_CAP, intern_ids=("R1",)))
+    seen_methods: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_methods.append(request.method)
+        assert str(request.url).endswith("/siteMap.xml")
+        return httpx.Response(200, content=sitemap_xml, headers={"content-type": "application/xml"})
+
+    result, = asyncio.run(
+        poll_boards([board], transport=httpx.MockTransport(handler), observed_at=obs)
+    )
+    assert seen_methods == ["GET"]
+    assert result["ok"] is True
+    assert result["discovery_path"] == "sitemap"
+    assert result["sitemap_urls"] == WORKDAY_SITEMAP_CAP
+    assert result["sitemap_candidates"] == 1
+    assert "capped_search" not in result
+
+
+@pytest.mark.parametrize("url_count", [99, 101])
+def test_uncapped_sitemap_skips_search_even_in_matching_slot(url_count):
+    board = Board("Boeing", "workday", "boeing", "wd1", "EXTERNAL_CAREERS")
+    obs = _time_for_slot(board, match=True)
+    sitemap_xml = _wrap_sitemap(_sitemap_locs(board, url_count, intern_ids=("R1",)))
+    seen_methods: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen_methods.append(request.method)
+        assert str(request.url).endswith("/siteMap.xml")
+        return httpx.Response(200, content=sitemap_xml, headers={"content-type": "application/xml"})
+
+    result, = asyncio.run(
+        poll_boards([board], transport=httpx.MockTransport(handler), observed_at=obs)
+    )
+    assert seen_methods == ["GET"]
+    assert result["ok"] is True
+    assert result["discovery_path"] == "sitemap"
+    assert result["sitemap_urls"] == url_count
+    assert "capped_search" not in result
+
+
+def test_capped_sitemap_search_429_keeps_sitemap_result_and_ok(monkeypatch):
+    board = Board("Boeing", "workday", "boeing", "wd1", "EXTERNAL_CAREERS")
+    obs = _time_for_slot(board, match=True)
+    sitemap_xml = _wrap_sitemap(_sitemap_locs(board, WORKDAY_SITEMAP_CAP, intern_ids=("R1",)))
+    sleeps: list[float] = []
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+
+    monkeypatch.setattr("internharness.poll.asyncio.sleep", fake_sleep)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url).endswith("/siteMap.xml"):
+            return httpx.Response(200, content=sitemap_xml, headers={"content-type": "application/xml"})
+        return httpx.Response(429, headers={"Retry-After": "120"})
+
+    result, = asyncio.run(
+        poll_boards([board], transport=httpx.MockTransport(handler), observed_at=obs)
+    )
+    assert result["ok"] is True
+    assert result["error"] is None
+    assert result["discovery_path"] == "sitemap"
+    assert result["capped_search"] == "failed"
+    assert result["sitemap_urls"] == WORKDAY_SITEMAP_CAP
+    assert result["sitemap_candidates"] == 1
+    assert [p["id"] for p in result["postings"]] == [f"{board.key}:R1"]
+    assert 429 in result["statuses"]
+    assert cli.valid_board_result(result)
+
+
+def test_alternating_sitemap_and_capped_list_runs_preserve_state_and_cursors():
+    board = Board("Boeing", "workday", "boeing", "wd1", "EXTERNAL_CAREERS")
+    state = empty_state()
+    base = datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc)
+
+    def ts(days: int = 0, hours: int = 0) -> str:
+        return (base + timedelta(days=days, hours=hours)).isoformat().replace("+00:00", "Z")
+
+    def row(req: str, title: str, *, location: str = "Seattle, WA", published: str | None = None) -> dict:
+        return {
+            "id": f"{board.key}:{req}",
+            "company": board.company,
+            "title": title,
+            "location": location,
+            "url": f"https://{board.host}/{board.site}/job/Seattle-WA/Role_{req}",
+            "ats": "workday",
+            "ats_published_at": published,
+            "ats_updated_at": None,
+            "term_guess": None,
+            "role_family": "SWE",
+            "us_flag": "US",
+        }
+
+    # Run 1: sitemap discovers provisional R1
+    r1_map = [{
+        "board": board.key, "ats": "workday", "ok": True, "complete": True,
+        "discovery_path": "sitemap", "sitemap_urls": 100, "sitemap_candidates": 1,
+        "postings": [row("R1", "Software Engineering Intern", location="Seattle WA")],
+    }]
+    state = apply_poll(state, r1_map, observed_at=ts(0, 0))
+    assert state["postings"][f"{board.key}:R1"]["title_source"] == "sitemap"
+    assert state["boards"][board.key]["complete"] is False
+
+    # Run 2: capped list search upgrades R1 to real title, finds R2, sets deep_cursors
+    r2_list = [{
+        "board": board.key, "ats": "workday", "ok": True, "complete": False,
+        "discovery_path": "list", "sitemap_urls": 100, "sitemap_candidates": 1,
+        "capped_search": "ok", "deep_cursors": {"intern": 300},
+        "postings": [
+            row("R1", "Software Engineering Intern, Summer 2027", published="2026-11-28"),
+            row("R2", "Aerospace Intern", published="2026-11-29"),
+        ],
+    }]
+    state = apply_poll(state, r2_list, observed_at=ts(0, 6))
+    rec1 = state["postings"][f"{board.key}:R1"]
+    assert "title_source" not in rec1
+    assert rec1["posting"]["title"] == "Software Engineering Intern, Summer 2027"
+    rec1["detail_published_at"] = "2026-11-28"
+    rec1["description_source"] = "cxs"
+    assert extract_deep_cursors(state)[board.key] == {"intern": 300}
+
+    # Runs 3..6: alternating sitemap (only R1) and list (only R2) across 15 days
+    for day in (2, 5, 8, 12, 15):
+        state = apply_poll(
+            state,
+            [{
+                "board": board.key, "ats": "workday", "ok": True, "complete": True,
+                "discovery_path": "sitemap", "sitemap_urls": 100, "sitemap_candidates": 1,
+                "postings": [row("R1", "Software Engineering Intern", location="Seattle WA")],
+            }],
+            observed_at=ts(day, 0),
+        )
+        assert close_stale_postings(state, observed_at=ts(day, 0)) == []
+        expected_cursor = 300 if day == 2 else 500
+        assert extract_deep_cursors(state)[board.key] == {"intern": expected_cursor}
+
+        state = apply_poll(
+            state,
+            [{
+                "board": board.key, "ats": "workday", "ok": True, "complete": False,
+                "discovery_path": "list", "sitemap_urls": 100, "sitemap_candidates": 1,
+                "capped_search": "ok", "deep_cursors": {"intern": 500},
+                "postings": [row("R2", "Aerospace Intern", published="2026-11-29")],
+            }],
+            observed_at=ts(day, 6),
+        )
+        assert close_stale_postings(state, observed_at=ts(day, 6)) == []
+
+    # Both remain open with real titles, dates, descriptions, and preserved deep_cursors
+    assert state["postings"][f"{board.key}:R1"]["closed_at"] is None
+    assert state["postings"][f"{board.key}:R2"]["closed_at"] is None
+    assert state["postings"][f"{board.key}:R1"]["posting"]["title"] == "Software Engineering Intern, Summer 2027"
+    assert state["postings"][f"{board.key}:R1"]["detail_published_at"] == "2026-11-28"
+    assert state["postings"][f"{board.key}:R1"]["description_source"] == "cxs"
+    assert "title_source" not in state["postings"][f"{board.key}:R1"]
+    assert extract_deep_cursors(state)[board.key] == {"intern": 500}
+
+    # Only after 21 days unseen does close_stale_postings close R1
+    closed = close_stale_postings(state, observed_at=ts(37, 0))
+    assert set(closed) == {f"{board.key}:R1", f"{board.key}:R2"}
+
+
+def test_capped_search_slot_coverage_tenant_sharing_and_shard_spread():
+    # Sites of one tenant share a slot regardless of cluster/site/case.
+    site_a = Board("KLA", "workday", "kla", "wd1", "Search")
+    site_b = Board("KLA", "workday", "KLA", "wd5", "UR")
+    assert workday_capped_search_slot(site_a) == workday_capped_search_slot(site_b)
+
+    # Across 12 consecutive 30-minute windows, each tenant matches exactly once.
+    base_epoch = 1_700_000_000
+    hits = [
+        step
+        for step in range(WORKDAY_CAPPED_SEARCH_SLOTS)
+        if is_workday_capped_search_slot(
+            site_a,
+            datetime.fromtimestamp(base_epoch + step * WORKDAY_CAPPED_SEARCH_SLOT_SECONDS, tz=timezone.utc),
+        )
+    ]
+    assert len(hits) == 1
+
+    # Across the real Workday registry, every one of the 12 slots spreads across all 8 shards.
+    workday_boards = [b for b in load_registry() if b.ats == "workday"]
+    shards_per_slot: dict[int, set[int]] = {slot: set() for slot in range(WORKDAY_CAPPED_SEARCH_SLOTS)}
+    for board in workday_boards:
+        shards_per_slot[workday_capped_search_slot(board)].add(shard_index(board, 8))
+    for slot, shards in shards_per_slot.items():
+        assert shards == set(range(8)), f"slot {slot} only hit shards {sorted(shards)}"
+
+
+def test_build_poll_metrics_counts_capped_searched_and_failed():
+    results = [
+        {
+            "board": "workday:a/wd1/s", "ats": "workday", "ok": True,
+            "discovery_path": "sitemap", "sitemap_urls": 40, "sitemap_candidates": 2,
+            "postings": [], "statuses": [200],
+        },
+        {
+            "board": "workday:b/wd1/s", "ats": "workday", "ok": True,
+            "discovery_path": "sitemap", "sitemap_urls": 100, "sitemap_candidates": 3,
+            "postings": [], "statuses": [200],
+        },
+        {
+            "board": "workday:c/wd1/s", "ats": "workday", "ok": True,
+            "discovery_path": "list", "sitemap_urls": 100, "sitemap_candidates": 1,
+            "capped_search": "ok", "postings": [], "statuses": [200, 200, 200],
+        },
+        {
+            "board": "workday:d/wd1/s", "ats": "workday", "ok": True,
+            "discovery_path": "sitemap", "sitemap_urls": 100, "sitemap_candidates": 4,
+            "capped_search": "failed", "postings": [], "statuses": [200, 429],
+        },
+    ]
+    metrics = build_poll_metrics(results, shard=0, total=8)
+    assert metrics["sitemap_capped"] == 3
+    assert metrics["sitemap_capped_searched"] == 2
+    assert metrics["sitemap_capped_search_failed"] == 1

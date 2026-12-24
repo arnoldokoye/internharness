@@ -187,6 +187,10 @@ def valid_board_result(row) -> bool:
             "sitemap_candidates" not in row
             or (type(row["sitemap_candidates"]) is int and row["sitemap_candidates"] >= 0)
         )
+        and (
+            "capped_search" not in row
+            or row["capped_search"] in {"ok", "failed"}
+        )
         and type(row.get("requests")) is int and row["requests"] >= 0
         and isinstance(row.get("postings"), list)
         and (row["ok"] or not row["postings"])

@@ -14,7 +14,7 @@ from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 from typing import Awaitable, Callable
 
-from .poll import timestamp
+from .poll import WORKDAY_SITEMAP_CAP, timestamp
 from .tags import MAX_DESCRIPTION_CHARS, html_to_text
 
 WORKDAY_SHARDS = 8
@@ -504,6 +504,9 @@ def build_poll_metrics(
     discovery_failed = 0
     sitemap_urls_seen = 0
     sitemap_intern_candidates = 0
+    sitemap_capped = 0
+    sitemap_capped_searched = 0
+    sitemap_capped_search_failed = 0
     new_postings_queued = 0
     for row in results:
         statuses = row.get("statuses") or ()
@@ -526,6 +529,14 @@ def build_poll_metrics(
                 fallback_list_ok += 1
             if type(row.get("sitemap_urls")) is int and row["sitemap_urls"] >= 0:
                 sitemap_urls_seen += row["sitemap_urls"]
+                if row["sitemap_urls"] == WORKDAY_SITEMAP_CAP:
+                    sitemap_capped += 1
+                    capped_search = row.get("capped_search")
+                    if capped_search == "ok" or (capped_search is None and path == "list"):
+                        sitemap_capped_searched += 1
+                    elif capped_search == "failed":
+                        sitemap_capped_searched += 1
+                        sitemap_capped_search_failed += 1
             if type(row.get("sitemap_candidates")) is int and row["sitemap_candidates"] >= 0:
                 sitemap_intern_candidates += row["sitemap_candidates"]
             if is_workday:
@@ -578,6 +589,9 @@ def build_poll_metrics(
         },
         "sitemap_urls_seen": sitemap_urls_seen,
         "sitemap_intern_candidates": sitemap_intern_candidates,
+        "sitemap_capped": sitemap_capped,
+        "sitemap_capped_searched": sitemap_capped_searched,
+        "sitemap_capped_search_failed": sitemap_capped_search_failed,
         "new_postings_queued": new_postings_queued,
         "details_attempted": details_attempted,
         "details_ok": details_ok,
