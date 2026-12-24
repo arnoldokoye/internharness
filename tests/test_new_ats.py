@@ -280,7 +280,7 @@ def test_pagination_caps_and_errors():
     assert res["requests"] == EIGHTFOLD_MAX_PAGES
     assert len(res["postings"]) == page_size * EIGHTFOLD_MAX_PAGES
 
-    # Total changes mid-pagination -> PollError (ok=False, postings=[]).
+    # A total that changes mid-pagination keeps the rows already read.
     calls = 0
 
     def changing_total_handler(request):
@@ -301,12 +301,11 @@ def test_pagination_caps_and_errors():
         return httpx.Response(200, json={"status": 200, "data": {"count": count, "positions": rows}})
 
     res, = run_poll([ef_board], changing_total_handler)
-    assert res["ok"] is False
+    assert res["ok"] is True
     assert res["complete"] is False
-    assert res["postings"] == []
-    assert "total changed" in res["error"]
+    assert len(res["postings"]) == 15
 
-    # Short page on Amazon -> PollError (ok=False).
+    # A short page on Amazon keeps its rows; an empty first page with a nonzero total fails.
     amz_board = parse_board("Amazon", "amazon", "amazon.jobs")
     short_payload = {
         "hits": AMAZON_LIMIT + 5,
@@ -322,8 +321,13 @@ def test_pagination_caps_and_errors():
         ],
     }
     res, = run_poll([amz_board], lambda _: httpx.Response(200, json=short_payload))
+    assert res["ok"] is True
+    assert res["complete"] is False
+    assert len(res["postings"]) == 1
+
+    res, = run_poll([amz_board], lambda _: httpx.Response(200, json={"hits": 5, "jobs": []}))
     assert res["ok"] is False
-    assert "incomplete page" in res["error"]
+    assert "0 rows" in res["error"]
 
     # TikTok multi-page cap check.
     tt_board = parse_board("TikTok", "tiktok", "lifeattiktok.com")

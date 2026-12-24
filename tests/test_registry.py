@@ -26,6 +26,7 @@ def test_workday_shards_cover_every_tenant_once():
     fast_counts = Counter(board.ats for board in boards if board.ats != "workday")
     minimums = {
         "greenhouse": 777, "lever": 339, "ashby": 699, "smartrecruiters": 92, "workable": 79,
+        "oracle": 134, "ukg": 76, "eightfold": 7, "amazon": 1, "tiktok": 1,
     }
     assert set(fast_counts) == set(minimums)
     for ats, minimum in minimums.items():

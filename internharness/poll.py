@@ -916,15 +916,15 @@ async def fetch_rows(board, fetch, *, deep_cursors: dict[str, int] | None = None
         }
         limit, max_pages = limits[board.ats]
         total = _keyword_total(board.ats, payload)
-        check_page(rows, min(total, limit))
+        if total and not rows:
+            raise PollError(f"incomplete {board.ats} page (0 rows)")
         pages = 1
         for offset in range(limit, total, limit):
             if pages >= max_pages:
                 break
-            page, next_payload = await fetch(offset=offset)
-            if _keyword_total(board.ats, next_payload) != total:
-                raise PollError(f"{board.ats} pagination total changed")
-            check_page(page, min(total - offset, limit))
+            page, _ = await fetch(offset=offset)
+            # These searches never close postings, and live totals drift or run one high,
+            # so keep what each page returned instead of failing the board.
             rows.extend(page)
             pages += 1
         complete = False
@@ -941,10 +941,9 @@ async def fetch_rows(board, fetch, *, deep_cursors: dict[str, int] | None = None
             while offset < total:
                 if pages >= EIGHTFOLD_MAX_PAGES:
                     break
-                page, next_payload = await fetch(offset=offset)
-                if _keyword_total("eightfold", next_payload) != total:
-                    raise PollError("eightfold pagination total changed")
-                check_page(page, min(total - offset, page_size))
+                page, _ = await fetch(offset=offset)
+                if not page:
+                    break
                 rows.extend(page)
                 offset += len(page)
                 pages += 1

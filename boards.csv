@@ -7,6 +7,7 @@ company,ats,token/tenant+site,source,verified_ok,poll
 1five,ashby,1five,board_universe,true,every
 1mind,ashby,1mind,board_universe,true,every
 1Password,ashby,1password,boards_full|harvested|simplify_offseason,true,
+1st Source,ukg,recruiting.ultipro.com/sts1000sco/bdcbc22d-c568-4b9f-bc84-421f9522fd47,employer_system,true,
 1X,ashby,1x,boards_full|harvested|simplify_offseason,true,
 2ndWave LLC,ashby,2ndwave,board_universe,true,every
 3E,ashby,3e,board_universe,true,every
@@ -41,6 +42,11 @@ Abusix,ashby,abusix,board_universe,true,rotate
 Access Destination Services,ashby,access,board_universe,true,rotate
 Accord,ashby,accord,board_universe,true,every
 Accurx,ashby,accurx,board_universe,true,rotate
+ACI Worldwide ,oracle,ebwg.fa.us2.oraclecloud.com/CX,employer_system,true,
+Acuity Insurance,ukg,recruiting2.ultipro.com/her1001acfin/ab33798a-3521-417b-8db8-a8e435c475fa,employer_system,true,
+ADT,oracle,fa-erqb-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Aerospace Corporation,oracle,icfcjb.fa.ocs.oraclecloud.com/CX_4001,employer_system,true,
+AFL,ukg,recruiting.ultipro.com/afl1002/d535bad2-e3ea-c8c8-2fb2-63621892e293,employer_system,true,
 AIA Contract Documents,ashby,acd,board_universe,true,rotate
 Aceve,ashby,aceve,board_universe,true,rotate
 Achilles,ashby,achilleshr,board_universe,true,rotate
@@ -83,6 +89,10 @@ Agentio,ashby,agentio,board_universe,true,every
 Agentis Capital,ashby,Agentis-Capital-Advisors,boards_full|harvested,true,
 AgentMail,ashby,agentmail,board_universe,true,every
 "AGI, Inc.",ashby,agi-inc,board_universe,true,every
+Akamai Technologies,oracle,fa-extu-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Amazon,amazon,amazon.jobs,employer_system,true,
+American Bureau of Shipping,oracle,hbbq.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+American Express,oracle,egug.fa.us2.oraclecloud.com/CX_1,employer_system,true,
 American Growth Insurance,ashby,agiholdings,board_universe,true,rotate
 AgZen,ashby,agzen,boards_full|harvested|simplify_offseason,true,
 Aida,ashby,aida,board_universe,true,every
@@ -102,6 +112,11 @@ Air Space Intelligence,ashby,airspace-intelligence.com,simplify_summer|speedy_sw
 Airspeed,ashby,airspeed,board_universe,true,rotate
 Airtasker,ashby,airtasker,board_universe,true,rotate
 Airwallex,ashby,airwallex,board_universe,true,every
+Applied Research Associates,ukg,recruiting.ultipro.com/APP1010ARAI/07442cec-d18e-4589-ab15-8342edc29af7,employer_system,true,
+Arcadis,oracle,ebcs.fa.em2.oraclecloud.com/CX_1,employer_system,true,
+Arconic,oracle,hdnn.fa.us6.oraclecloud.com/CX,employer_system,true,
+Ardurra,ukg,recruiting.ultipro.com/KIN1006KEAI/8e199c52-6215-4abe-8c26-7a342cd4ff7e,employer_system,true,
+Arlington County VA,oracle,fa-exkk-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
 Artificial Intelligence Underwriting Company,ashby,aiuc,board_universe,true,every
 Aiwyn,ashby,aiwyn,board_universe,true,every
 Ajax,ashby,ajax,board_universe,true,every
@@ -134,6 +149,33 @@ Almedia,ashby,almedia,board_universe,true,rotate
 Almetra,ashby,almetra,board_universe,true,rotate
 Alpaca Health,ashby,alpacahealth,board_universe,true,every
 Alpen Labs,ashby,alpenlabs,board_universe,true,rotate
+ATCO,oracle,eezy.fa.ca2.oraclecloud.com/CX,employer_system,true,
+Atlantic Health System,oracle,erqh.fa.us2.oraclecloud.com/CX_1001,employer_system,true,
+ATSG,ukg,recruiting.ultipro.com/air1013atsg/19b24670-858f-4e9c-83fe-19af689cc30f,employer_system,true,
+AutoZone,oracle,egud.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Avista,ukg,recruiting2.ultipro.com/avi1000amast/362abf68-95c3-4b17-a39d-76a6efe5ff18,employer_system,true,
+Baltimore Aircoil Company,ukg,recruiting2.ultipro.com/AMS1003AMSII/15976ef7-7f1f-4b2f-8a0c-0e0ac1193dd8,employer_system,true,
+Banner Engineering,ukg,recruiting.ultipro.com/ban1010/e9066a66-c3b9-e25c-d036-116705c05e46,employer_system,true,
+BC Pensions,oracle,fa-exby-saasfaprod1.fa.ocs.oraclecloud.com/CX_1013,employer_system,true,
+Bennett Thrasher,ukg,btcpa.rec.pro.ukg.net/BEN1022BTLL/702a70c1-c1f7-4971-8626-bb99571a35a2,employer_system,true,
+Berkshire Hathaway Energy,oracle,fa-essf-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+BGIS,oracle,fa-evcg-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Black Box,oracle,eoje.fa.us2.oraclecloud.com/CX_1001,employer_system,true,
+Blue Bird,ukg,recruiting.ultipro.com/BLU1004BBBC/1dfd3da7-cc1c-4f67-a1ca-2de669150f8c,employer_system,true,
+Blue Cross Blue Shield of Michigan,oracle,ejko.fa.us2.oraclecloud.com/CX_3,employer_system,true,
+Blue Shield of California,oracle,ecge.fa.us2.oraclecloud.com/CX_1003,employer_system,true,
+BNY,oracle,eofe.fa.us2.oraclecloud.com/CX_1001,employer_system,true,
+Boston Properties,oracle,edxn.fa.us2.oraclecloud.com/CX_5001,employer_system,true,
+Boston Scientific,eightfold,bostonscientific.eightfold.ai/bostonscientific.com,employer_system,true,
+Brent Council,oracle,fa-epzg-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Caesars Entertainment,oracle,edmn.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Calamos Investments,ukg,recruiting2.ultipro.com/cal1001cala/46b96419-fba6-4dd0-a5fa-715bdfcf845b,employer_system,true,
+Cantor Fitzgerald,oracle,hdow.fa.us6.oraclecloud.com/CX_1003,employer_system,true,
+Carmeuse,oracle,ekiz.fa.em2.oraclecloud.com/CX,employer_system,true,
+Carnival Corporation,oracle,eicl.fa.em5.oraclecloud.com/CORP,employer_system,true,
+Carnival Corporation,oracle,eicl.fa.em5.oraclecloud.com/CX_4001,employer_system,true,
+CAS,ukg,recruiting.ultipro.com/AME1095ACHM/c06ddd6c-8fd2-42b0-96f5-4d70bdc7655a,employer_system,true,
+Centralized Supply Chain Services,ukg,recruiting2.ultipro.com/INF1006CSCSV/cfbf4143-cfd9-45da-b8f8-e9d4ef4379a5,employer_system,true,
 ChipAgents,ashby,alpha-design-ai-inc,board_universe,true,every
 AlphaLife Sciences,ashby,alphalifesci,boards_full|harvested,true,
 Alt Platform Inc,ashby,alt,board_universe,true,rotate
@@ -154,6 +196,149 @@ Ambrook,ashby,ambrook,boards_full|harvested|simplify_offseason,true,
 Ambrosia Energy,ashby,ambrosia-energy,board_universe,true,rotate
 Amca,ashby,amca,board_universe,true,every
 Amenitiz,ashby,amenitiz,board_universe,true,rotate
+Chubb,oracle,fa-ewgu-saasfaprod1.fa.ocs.oraclecloud.com/CX_2001,employer_system,true,
+Citco,oracle,fa-euxc-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Citizens Financial Group,oracle,hcgn.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+City of Greeley,oracle,elvp.fa.us2.oraclecloud.com/CX_1001,employer_system,true,
+Clean Harbors,oracle,epyc.fa.us2.oraclecloud.com/CX_1001,employer_system,true,
+Coherent,oracle,hcwp.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Conduent,oracle,egua.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Consumers Credit Union,ukg,recruiting2.ultipro.com/CON1054CONCO/a658f01c-f89f-4b34-9b92-d0362df70fb4,employer_system,true,
+Continental Properties,ukg,recruiting2.ultipro.com/CON1051CONPC/4c5261a3-56a0-4867-9d86-1673f2d804c2,employer_system,true,
+Cooper Companies,oracle,hcjy.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Corsair,oracle,edix.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+CoServ,ukg,recruiting2.ultipro.com/DEN1011DCEC/2615a3dd-3aa5-47ba-9a80-f7725d698200,employer_system,true,
+CSX,oracle,fa-eowa-saasfaprod1.fa.ocs.oraclecloud.com/CSXCareers,employer_system,true,
+Culver's,ukg,recruiting2.ultipro.com/CUL1004CULFS/e532cf53-c07c-4c3b-ba54-03feb99aa4f3,employer_system,true,
+Cummins,oracle,fa-espx-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Daikin Comfort,ukg,recruiting2.ultipro.com/goo1038gomn/75022464-9dbd-43d2-af44-2840603d5823,employer_system,true,
+Definity Financial,oracle,hdks.fa.ca2.oraclecloud.com/CX_1,employer_system,true,
+Dell Technologies,oracle,iawmqy.fa.ocs.oraclecloud.com/careers,employer_system,true,
+Delta Dental Of Missouri,ukg,recruiting2.ultipro.com/del1015ddom/e8d2dd7b-43e6-4235-802f-09aab4496b69,employer_system,true,
+Digital Realty,oracle,hdep.fa.us2.oraclecloud.com/CX,employer_system,true,
+DNV,oracle,ecyq.fa.em2.oraclecloud.com/CX_1,employer_system,true,
+Dometic,ukg,edometic.rec.pro.ukg.net/DOM1500DOCO/1883c52c-7f1b-4c5d-97a8-113c61f2f7ad,employer_system,true,
+DP World,oracle,ehpv.fa.em2.oraclecloud.com/CX_1,employer_system,true,
+DTCC,oracle,ebxr.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Duracell,oracle,fa-ewub-saasfaprod1.fa.ocs.oraclecloud.com/CX_26,employer_system,true,
+E Ink,ukg,recruiting.ultipro.com/EIN1000EINK/a41773f4-adab-4192-88a9-8bc27fbad529,employer_system,true,
+Eaton,eightfold,eaton.eightfold.ai/eaton.com,employer_system,true,
+EHC,oracle,ibwsjb.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Emergent Holdings,oracle,ejko.fa.us2.oraclecloud.com/CX_2,employer_system,true,
+Emerson Electric,oracle,hdjq.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Encore,ukg,recruiting2.ultipro.com/AUD1001AUDV/b1e2129f-5d09-48e8-b7ff-4e900458d8a9,employer_system,true,
+EXL,oracle,fa-ewjt-saasfaprod1.fa.ocs.oraclecloud.com/CX_2,employer_system,true,
+Fanatics,oracle,fa-exki-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Fidelity Bank,ukg,recruiting.ultipro.com/fid1002/f4c0b704-935f-13c8-e696-6c4aa3318a47,employer_system,true,
+Fife Council,oracle,ekmu.fa.em3.oraclecloud.com/CX_6009,employer_system,true,
+First Merchants Bank,ukg,recruiting.ultipro.com/FIR1024FRME/d8ba2a8e-910f-42cf-9614-28c6f0ccdee4,employer_system,true,
+First Solar (US),oracle,fa-esbv-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Ford Motor Company,oracle,efds.fa.em5.oraclecloud.com/CX_1,employer_system,true,
+Fortive,oracle,ejta.fa.us6.oraclecloud.com/CX_2001,employer_system,true,
+GAI Consultants,ukg,recruiting.ultipro.com/GAI1001GAII/9e7a337c-fc28-4f1a-baf7-5872b4fb4763,employer_system,true,
+GCI,oracle,edqv.fa.us2.oraclecloud.com/CX,employer_system,true,
+GCI,ukg,recruiting.ultipro.com/GCI1000GCI/09636f6c-2fa1-4a76-adb9-57dea469416b,employer_system,true,
+GHD,oracle,ejov.fa.ca2.oraclecloud.com/CX,employer_system,true,
+GM financial,oracle,fa-exvu-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Grant Thornton,oracle,ehzq.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Great Southern Wood Preserving,ukg,recruiting2.ultipro.com/GRE1058GRES/45bb5d77-f6b4-402a-ab83-43464bee8ea0,employer_system,true,
+Green Bay Packaging,ukg,gbpackaging.rec.pro.ukg.net/gre1063greb/886bda0f-8c06-4d54-af26-414b5292e820,employer_system,true,
+Greenwood Village South,oracle,eexs.fa.us2.oraclecloud.com/GreenwoodVillageSouth,employer_system,true,
+GTI Energy,ukg,recruiting.ultipro.com/GAS1003/6eb19b1f-4963-9bbd-eff5-d321e7265519,employer_system,true,
+GuideWell Mutual,oracle,fa-etum-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Harmonic,oracle,egmn.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Hilton Worldwide,oracle,efet.fa.us2.oraclecloud.com/CX_1009,employer_system,true,
+HME,ukg,hmeukg.rec.pro.ukg.net/HME1500HMEN/616b8ff0-9933-405d-9892-26f121d3a657,employer_system,true,
+Hoffman Construction,oracle,efsp.fa.us6.oraclecloud.com/CX,employer_system,true,
+Hologic,oracle,ebwb.fa.us2.oraclecloud.com/CX,employer_system,true,
+Honeywell,oracle,ibqbjb.fa.ocs.oraclecloud.com/Honeywell,employer_system,true,
+Honeywell Aerospace,oracle,icfcjb.fa.ocs.oraclecloud.com/Aerospace,employer_system,true,
+Hormel Foods,oracle,ekkh.fa.us2.oraclecloud.com/CX_2002,employer_system,true,
+Howmet Aerospace,oracle,fa-exty-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Hunt Oil Company,oracle,fa-eqcd-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Idaho National Laboratory,oracle,elhe.fa.us8.oraclecloud.com/intern,employer_system,true,
+Intact Insurance Specialty Solutions,ukg,recruiting.ultipro.com/ONE1004ONEB/72fdae0d-0544-4d81-ae26-562ccfcb8266,employer_system,true,
+Jewelers Mutual Group,ukg,recruiting.ultipro.com/JEW1003JEWEL/1ddbeeda-8206-7c8c-a849-dd0e865383de,employer_system,true,
+John Deere,eightfold,johndeere.eightfold.ai/johndeere.com,employer_system,true,
+Kulicke & Soffa,oracle,etyy.fa.ap2.oraclecloud.com/CX_1,employer_system,true,
+Lands' End,ukg,recruiting2.ultipro.com/lan1015lande/0f579f73-6154-4f97-bd67-af9997c0dc18,employer_system,true,
+Lazard,oracle,icbpjb.fa.ocs.oraclecloud.com/LazardProfessionalCareers,employer_system,true,
+Lazard,oracle,icbpjb.fa.ocs.oraclecloud.com/LazardStudentCareers,employer_system,true,
+Legrand,oracle,iadugs.fa.ocs.oraclecloud.com/CX_1001,employer_system,true,
+LJA Engineering,ukg,recruiting2.ultipro.com/LJA1000LIAE/d412e071-8074-41d9-90fd-4429decd075e,employer_system,true,
+Lockheed Martin,eightfold,lockheedmartin.eightfold.ai/lockheedmartin.com,employer_system,true,
+Los Angeles Dodgers,ukg,recruiting.ultipro.com/LOS1000LADOD/5365ad6e-23ff-4703-bb77-1e9451fb855e,employer_system,true,
+M3 Insurance Solutions,ukg,recruiting2.ultipro.com/min1009mins/988f7abe-8568-44bf-9697-2f6833fadf07,employer_system,true,
+Macy's,oracle,ebwh.fa.us2.oraclecloud.com/CX_1001,employer_system,true,
+Manitowoc,oracle,fda.fa.us1.oraclecloud.com/CX_1,employer_system,true,
+MarshBerry,ukg,recruiting.ultipro.com/MAR1036MBCI/0127d5ea-e4e8-48ee-a74a-cc71dcd13133,employer_system,true,
+Mayo Clinic,oracle,fa-euwp-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Medical Mutual of Ohio,ukg,medmutual.rec.pro.ukg.net/MED1500MMOO/ef821115-21e9-4a27-9b98-50f8e2f05f30,employer_system,true,
+Melaleuca,ukg,recruiting2.ultipro.com/MEL1001MEL/d5ffce96-7247-41c4-831b-454b3454c233,employer_system,true,
+Mesirow,ukg,recruiting2.ultipro.com/mes1003mfac/69451223-cdce-4faf-9407-23a2cd5ac83b,employer_system,true,
+Michael Baker International,oracle,ebxs.fa.us2.oraclecloud.com/CX_2,employer_system,true,
+Microsoft,eightfold,apply.careers.microsoft.com/microsoft.com,employer_system,true,
+Midmark ,oracle,hcor.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Milliman,ukg,recruiting2.ultipro.com/mil1017/f54234e9-dfde-b183-fd20-4fbdb19cba7a,employer_system,true,
+Modern Woodmen of America,ukg,recruiting.ultipro.com/mod1003mwa/8990acfc-04f3-d65f-0565-a772e1a0157b,employer_system,true,
+Molina Healthcare,oracle,hckd.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Montenson,oracle,fa-esgu-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Nabors,oracle,fa-eyem-saasfaprod1.fa.ocs.oraclecloud.com/CX,employer_system,true,
+Navy Federal,oracle,fa-etbx-saasfaprod1.fa.ocs.oraclecloud.com/nfcu,employer_system,true,
+Navy Federal,oracle,fa-etbx-saasfaprod1.fa.ocs.oraclecloud.com/CX_1001,employer_system,true,
+Newham,oracle,elyq.fa.em3.oraclecloud.com/CX,employer_system,true,
+Newmark Group,oracle,hdow.fa.us6.oraclecloud.com/CX_1001,employer_system,true,
+NHA,oracle,fa-eotc-saasfaprod1.fa.ocs.oraclecloud.com/CX_1001,employer_system,true,
+NHA,oracle,fa-eotc-saasfaprod1.fa.ocs.oraclecloud.com/CX,employer_system,true,
+Nokia,oracle,fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+North Carolina's Electric Cooperatives,ukg,recruiting.ultipro.com/nce1000ncem/43e4a9c7-9321-42e7-8795-035a140772d9,employer_system,true,
+Northwell Health,oracle,eppr.fa.us2.oraclecloud.com/CX_2,employer_system,true,
+NOV,oracle,egay.fa.us6.oraclecloud.com/CX_4001,employer_system,true,
+Oceaneering,oracle,ebfr.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+OneAmerica Financial,ukg,recruiting.ultipro.com/one1003onea/02f5e999-587f-441c-83e0-b6effa8094b2,employer_system,true,
+onsemi,oracle,hctz.fa.us2.oraclecloud.com/CX_1001,employer_system,true,
+Oracle,oracle,eeho.fa.us2.oraclecloud.com/CX_45001,employer_system,true,
+Park National Bank,ukg,recruiting.ultipro.com/par1025pnatb/78198a68-8e94-4f76-b970-3a27214b2ee3,employer_system,true,
+Pearson,oracle,hccz.fa.em3.oraclecloud.com/CX_2,employer_system,true,
+Pella,oracle,ebgj.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Photon,oracle,fa-ertb-saasfaprod1.fa.ocs.oraclecloud.com/CX_2,employer_system,true,
+PKFOD,ukg,recruiting.ultipro.com/pkf1000pkfod/10d2af85-af4a-4113-a44f-d3b75c23eccb,employer_system,true,
+PODS,ukg,recruiting.ultipro.com/pod1000podse/9d07ea8d-f781-41bb-9e04-740ffea710c1,employer_system,true,
+Proterra,ukg,recruiting2.ultipro.com/pro1047proti/e33a1c2e-8d7a-4008-851e-f7bd1d7bf788,employer_system,true,
+Qualcomm,eightfold,qualcomm.eightfold.ai/qualcomm.com,employer_system,true,
+Ralliant,oracle,ibwujb.fa.ocs.oraclecloud.com/CX_1001,employer_system,true,
+Resideo,oracle,ehtl.fa.us6.oraclecloud.com/CX,employer_system,true,
+RFA Engineering,ukg,recruiting2.ultipro.com/RFA1000RFAE/c6360fd1-bd6a-45b8-984f-6d7b65050c8b,employer_system,true,
+Rheem,oracle,hdde.fa.us2.oraclecloud.com/CX,employer_system,true,
+Ricoh,oracle,cbha.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Riddell,ukg,riddell.rec.pro.ukg.net/RID1500RIDD/3b55870f-22d3-4912-8882-1f10958c70f8,employer_system,true,
+S&C Electric Company,oracle,ejia.fa.us6.oraclecloud.com/CX_1001,employer_system,true,
+Samsonite,oracle,ekkf.fa.em2.oraclecloud.com/CX,employer_system,true,
+Savannah River National Laboratory,oracle,ewvl.fa.us8.oraclecloud.com/CX_1,employer_system,true,
+Scheels,ukg,recruiting2.ultipro.com/sch1015sals/c9383a65-0ac1-43cb-93e6-1b4baa2974be,employer_system,true,
+Schroders,oracle,ekbq.fa.em2.oraclecloud.com/CX_2,employer_system,true,
+SCOR,oracle,fa-errt-saasfaprod1.fa.ocs.oraclecloud.com/CX_2001,employer_system,true,
+Seaspan,oracle,hckz.fa.us2.oraclecloud.com/CX_1,employer_system,true,
+Sephora,eightfold,sephora.eightfold.ai/sephora.com,employer_system,true,
+Shamrock Foods Company,ukg,recruiting2.ultipro.com/SHA1012SHRO/bd133796-9230-4370-9ed3-1ee1ae84a55f,employer_system,true,
+SHEIN,oracle,fa-exjq-saasfaprod1.fa.ocs.oraclecloud.com/SHEIN,employer_system,true,
+Sherwin-Williams,oracle,ejhp.fa.us6.oraclecloud.com/CX_2,employer_system,true,
+SIG SAUER,ukg,recruiting.ultipro.com/sig1011sigsa/9ec422f8-2ba7-4e60-983b-b473bf030bd6,employer_system,true,
+Southern Company,oracle,emje.fa.us6.oraclecloud.com/CX_1001,employer_system,true,
+Southern Farm Bureau Life Insurance,ukg,recruiting2.ultipro.com/sou1016sfbli/adba73e4-f371-45d0-a5d2-32260abcd2f8,employer_system,true,
+Southwest Power Pool,ukg,recruiting2.ultipro.com/SOU1052SPPI/bc99b5f0-ed6b-436e-b545-2196af0704de,employer_system,true,
+SSR,ukg,pickleball2995.rec.pro.ukg.net/smi1011ssri/6c2be1d2-d622-4447-ad94-13b6b3d9d57a,employer_system,true,
+Standard Aero,oracle,cva.fa.us1.oraclecloud.com/CX_3,employer_system,true,
+Stantec,oracle,hdhl.fa.us6.oraclecloud.com/CX_1,employer_system,true,
+Staples,oracle,fa-exhh-saasfaprod1.fa.ocs.oraclecloud.com/StaplesInc,employer_system,true,
+Starkey,ukg,recruiting2.ultipro.com/sta1003stark/aa9d7813-93e5-4731-9f45-8ccb56bea5fd,employer_system,true,
+Suffolk County,oracle,eoce.fa.em3.oraclecloud.com/CX_1004,employer_system,true,
+Sundt,oracle,eewl.fa.us6.oraclecloud.com/CX,employer_system,true,
+TASI Measurement,ukg,tasimeasurement.rec.pro.ukg.net/TAS1500TASI/2fb92a77-0aea-4e34-864b-11b2e6f60345,employer_system,true,
+TCOM,ukg,recruiting.ultipro.com/TCO1001TCOM/74e57e92-4355-44d7-8471-3c6eecfda9ef,employer_system,true,
+Teknor Apex Company,ukg,recruiting.ultipro.com/TEK1000TAC/e469dd97-cdcf-4a0b-affc-cdf255040c75,employer_system,true,
+Tenet Healthcare,oracle,eodr.fa.us2.oraclecloud.com/CX_1001,employer_system,true,
+Texas Instruments,oracle,edbz.fa.us2.oraclecloud.com/CX,employer_system,true,
 The American Housing Corporation,ashby,american-housing,simplify_summer|speedy_swe_us,true,
 American Turbines,ashby,american-turbines,board_universe,true,rotate
 American Operator,ashby,americanoperator,board_universe,true,rotate
@@ -544,6 +729,14 @@ SwipeSimple,ashby,cardflight,board_universe,true,rotate
 Cardless,ashby,cardless,board_universe,true,every
 AZX,ashby,careers.azx.io,board_universe,true,every
 Mural,ashby,careers.mural,board_universe,true,every
+The Church of Jesus Christ of Latter-day Saints,oracle,epej.fa.us2.oraclecloud.com/CX,employer_system,true,
+The State Bar of California,oracle,egsd.fa.us2.oraclecloud.com/CX,employer_system,true,
+The University of Edinburgh,oracle,elxw.fa.em3.oraclecloud.com/CX_1001,employer_system,true,
+Tiffany & Co.,oracle,eljs.fa.us2.oraclecloud.com/CX,employer_system,true,
+TikTok,tiktok,lifeattiktok.com,employer_system,true,
+Tolmar,ukg,recruiting.ultipro.com/tol1001tolma/d1569a66-00f5-4887-b2a9-048c2d9169a7,employer_system,true,
+Towne Family of Companies,ukg,recruiting.ultipro.com/tow1004/34f1c2d6-3076-1bf2-bd11-f311094865bd,employer_system,true,
+Tradeweb,oracle,ecnf.fa.us2.oraclecloud.com/CX,employer_system,true,
 Trengo,ashby,careerstrengo,board_universe,true,rotate
 Careerswift,ashby,careerswift.ai,board_universe,true,rotate
 CareMessage,ashby,caremessage,board_universe,true,rotate
@@ -1560,6 +1753,14 @@ Jigsaw,ashby,jigsaw,boards_full|harvested,true,
 Jito Labs,ashby,jito-labs,board_universe,true,every
 Jitter,ashby,jitter-video,board_universe,true,rotate
 Jobber,ashby,jobber,board_universe,true,every
+Trimont,ukg,recruiting.ultipro.com/TRI1039TRES/551314d5-926b-4475-808f-39d0e0248aed,employer_system,true,
+Troon,ukg,recruiting2.ultipro.com/tro1001troo/2b13054b-60bb-410d-9136-e52c1c7d9720,employer_system,true,
+Uber,oracle,iaziqy.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+UL Solutions,oracle,fa-eups-saasfaprod1.fa.ocs.oraclecloud.com/ULSolutionsCareers,employer_system,true,
+UL Solutions,oracle,fa-eups-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+Ulteig,ukg,recruiting2.ultipro.com/ULT1008ULTE/71bc1da6-c7b0-4b37-9f7b-076d7d68c57b,employer_system,true,
+University of Maine - Presque Isle,oracle,fa-ewca-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
+University of South Florida,oracle,fa-ewkd-saasfaprod1.fa.ocs.oraclecloud.com/CX,employer_system,true,
 Valence,ashby,jobs-valence,board_universe,true,every
 9amHealth,ashby,join9am,board_universe,true,every
 Better Health,ashby,joinbetter,board_universe,true,rotate
@@ -3327,11 +3528,13 @@ Validio,ashby,validio,board_universe,true,rotate
 Valinor,ashby,valinor,boards_full|harvested,true,
 Valius Sciences,ashby,valiussciences,board_universe,true,rotate
 Valkai,ashby,valkai,board_universe,true,every
+Vallourec,ukg,recruiting.ultipro.com/VMS1001VMS/9388a390-4cce-4189-9528-ced5c42967a6,employer_system,true,
 Valon,ashby,Valon,boards_full|harvested,true,
 Vals AI,ashby,vals-ai,board_universe,true,every
 Valstad,ashby,valstad,boards_full|harvested|simplify_offseason,true,
 Valthos,ashby,valthos,board_universe,true,every
 van den Boom & Associates,ashby,vandenboomassociates,board_universe,true,rotate
+VanEck,ukg,vaneck.rec.pro.ukg.net/VAN1502VEAC/9158c56d-61c9-447f-98b1-4ba0b04ca31d,employer_system,true,
 Vanilla Technologies,ashby,vanilla,board_universe,true,rotate
 VanishID,ashby,vanishid,board_universe,true,rotate
 "Vanna Health, Inc",ashby,vanna-health-inc,board_universe,true,every
@@ -3359,6 +3562,7 @@ Vendelux,ashby,vendelux,boards_full|harvested|simplify_offseason,true,
 Venn,ashby,venn,board_universe,true,rotate
 Vera Health,ashby,verahealth,board_universe,true,every
 Verdance,ashby,verdance,board_universe,true,every
+Verisk,oracle,fa-ewmy-saasfaprod1.fa.ocs.oraclecloud.com/CX_1,employer_system,true,
 Verisoul,ashby,verisoul,board_universe,true,every
 Veritus,ashby,veritus,board_universe,true,every
 Verlo,ashby,verlo,board_universe,true,rotate
@@ -3368,6 +3572,7 @@ VERTANICAL,ashby,vertanical,board_universe,true,rotate
 Vertical Aerospace,ashby,vertical-aerospace,board_universe,true,rotate
 Vertical Semiconductor,ashby,verticalsemi,board_universe,true,rotate
 Vertice,ashby,vertice,board_universe,true,every
+Vertiv,oracle,egup.fa.us2.oraclecloud.com/CX,employer_system,true,
 Verto,ashby,verto,board_universe,true,rotate
 VESSL AI,ashby,vessl-ai,board_universe,true,rotate
 Vesta Innovations Inc.,ashby,vesta,board_universe,true,rotate
@@ -3416,6 +3621,7 @@ Voxel,ashby,voxel,boards_full|harvested,true,
 Voyant Photonics,ashby,voyant-photonics,boards_full|harvested,true,
 Voyfai,ashby,voyfai,board_universe,true,rotate
 VREY,ashby,VREY,board_universe,true,rotate
+VT Industries,ukg,vtindustries.rec.pro.ukg.net/VTI1500VTIN/674339ab-9285-4ba2-80bd-aa3503cae1b2,employer_system,true,
 Vultr,ashby,vultr,board_universe,true,every
 Vyn,ashby,vyn,board_universe,true,rotate
 Vynca,ashby,vynca,board_universe,true,rotate
@@ -3426,9 +3632,13 @@ Walrus,ashby,walrusfi,board_universe,true,every
 Warp,ashby,warp,board_universe,true,every
 Warp Sciences,ashby,warp-sciences,vansh_redirect_sample,true,
 Warren,ashby,warren,board_universe,true,rotate
+Washington Nationals,ukg,washnats.rec.pro.ukg.net/MON1001WNBC/769be41b-7ab1-40e5-b837-33d7c87b5787,employer_system,true,
+Waste Management,oracle,emcm.fa.us2.oraclecloud.com/WMCareers,employer_system,true,
+Watchfire Signs,ukg,watchfiresigns.rec.pro.ukg.net/WAT1501WFSI/d3278620-b590-426f-899b-eb88c1096ad9,employer_system,true,
 Watershed,ashby,Watershed,boards_full|harvested,true,
 Watney,ashby,watney,boards_full|harvested,true,
 Wayflyer,ashby,wayflyer,board_universe,true,rotate
+Wayne County,oracle,emqz.fa.us2.oraclecloud.com/CX_1,employer_system,true,
 Wayve,ashby,wayve,simplify_summer,true,
 Wealth.com,ashby,wealth-com,boards_full|harvested,true,
 Wealthbox,ashby,wealthbox,board_universe,true,every
@@ -3446,7 +3656,9 @@ Welborn Garage,ashby,welborne-garage,board_universe,true,rotate
 Welltech,ashby,welltech,board_universe,true,rotate
 Wellth,ashby,wellth,board_universe,true,rotate
 WellTheory,ashby,welltheory,board_universe,true,rotate
+Welltower,ukg,recruiting.ultipro.com/wel1008wllt/30969ce4-3b7e-40a6-b86c-34d3616fe0ed,employer_system,true,
 Wemolo,ashby,wemolo,board_universe,true,rotate
+Werner Electric Supply,ukg,recruiting2.ultipro.com/WER1000WERE/9cc9fbca-288f-4c69-99d7-b81d31b89844,employer_system,true,
 Western Magnetics,ashby,westmag,simplify_offseason,true,
 WeTravel,ashby,wetravel,board_universe,true,rotate
 what3words,ashby,what3words,board_universe,true,rotate
@@ -3460,6 +3672,8 @@ White Circle,ashby,whitecircle,board_universe,true,rotate
 Whoop,ashby,whoop,boards_full|harvested,true,
 Whop,ashby,whop,board_universe,true,every
 idlexperts,ashby,widgetfactory,board_universe,true,every
+Williams International,ukg,recruiting.ultipro.com/WIL1006WI/b5d9d0d6-a149-4636-95d5-8dfede315cab,employer_system,true,
+Williams-Sonoma,oracle,ehac.fa.us6.oraclecloud.com/CX_1,employer_system,true,
 Wincent,ashby,wincent,speedy_ai_intl,true,
 WindBorne Systems,ashby,windborne-systems,boards_full|harvested|simplify_offseason,true,
 Windfall Trust,ashby,windfall,board_universe,true,rotate
@@ -3493,12 +3707,17 @@ WorldEngine AI,ashby,worldengine,board_universe,true,rotate
 Worldly,ashby,worldly,boards_full|harvested,true,
 World Mechanics,ashby,worldmechanics,board_universe,true,every
 Wormhole Labs,ashby,wormholelabs,board_universe,true,rotate
+Worthington Enterprises,oracle,fa-eygo-saasfaprod1.fa.ocs.oraclecloud.com/CX_2001,employer_system,true,
+WPS Health Solutions,ukg,recruiting2.ultipro.com/WIS1003/e6da0c90-f987-63dc-99a9-fb8c9014f57e,employer_system,true,
 Wraithwatch Corporation,ashby,wraithwatch,board_universe,true,every
 Wrapbook,ashby,wrapbook,board_universe,true,every
 WRITER,ashby,writer,board_universe,true,every
+WSP,oracle,emit.fa.ca3.oraclecloud.com/CX_2001,employer_system,true,
+WTW,oracle,eedu.fa.em3.oraclecloud.com/CX_1003,employer_system,true,
 "WunderGraph, Inc.",ashby,wundergraph,board_universe,true,rotate
 Wursta,ashby,wursta,board_universe,true,rotate
 Wynd Labs,ashby,wynd-labs,board_universe,true,rotate
+Würth Elektronik,ukg,recruiting.ultipro.com/wur1001wgna/e869ce68-a921-45eb-9467-2c7d2f5970a6,employer_system,true,
 Xapien,ashby,xapien,board_universe,true,rotate
 XBOW,ashby,xbowcareers,board_universe,true,rotate
 XDOF,ashby,xdof,board_universe,true,rotate
