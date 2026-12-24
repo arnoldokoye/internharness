@@ -8,13 +8,36 @@ from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
-ATS = ("greenhouse", "lever", "ashby", "smartrecruiters", "workable", "workday")
+ATS = (
+    "greenhouse",
+    "lever",
+    "ashby",
+    "smartrecruiters",
+    "workable",
+    "workday",
+    "oracle",
+    "ukg",
+    "eightfold",
+    "amazon",
+    "tiktok",
+)
 POLL_TIERS = ("every", "rotate")
 ROTATE_SLOTS = 6
 ROTATE_SLOT_SECONDS = 1800
 BOARD_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 WORKDAY_TENANT = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*")
 WORKDAY_CLUSTER = re.compile(r"wd[0-9]+")
+_DNS_LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+ORACLE_HOST = re.compile(rf"(?:{_DNS_LABEL}\.)+oraclecloud\.com")
+UKG_HOST = re.compile(rf"(?:recruiting[a-z0-9-]*\.ultipro\.com|{_DNS_LABEL}\.rec\.pro\.ukg\.net)")
+UKG_GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+EIGHTFOLD_HOST = re.compile(rf"(?:{_DNS_LABEL}\.)+eightfold\.ai")
+EIGHTFOLD_CUSTOM_HOSTS = frozenset({
+    "apply.careers.microsoft.com",
+    "explore.jobs.netflix.net",
+})
+AMAZON_TOKEN = "amazon.jobs"
+TIKTOK_TOKEN = "lifeattiktok.com"
 _WORKDAY_SHORT_SUFFIX_RE = re.compile(r"^(?:\d+|[A-Za-z]\d?)$")
 CSV_FIELDS = {"company", "ats", "token/tenant+site", "source", "verified_ok"}
 
@@ -72,6 +95,11 @@ class Board:
     def sitemap_url(self) -> str:
         return f"https://{self.host}/{self.site}/siteMap.xml"
 
+    def request_headers(self) -> dict[str, str] | None:
+        if self.ats == "tiktok":
+            return {"website-path": "tiktok"}
+        return None
+
     def request(
         self,
         offset: int = 0,
@@ -92,6 +120,56 @@ class Board:
             if cursor is not None:
                 body["token"] = cursor
             return "POST", f"https://apply.workable.com/api/v3/accounts/{token}/jobs", body
+        if self.ats == "oracle":
+            url = (
+                f"https://{token}/hcmRestApi/resources/latest/recruitingCEJobRequisitions"
+                f"?onlyData=true&expand=requisitionList.secondaryLocations"
+                f"&finder=findReqs;siteNumber={self.site},limit=25,offset={offset},"
+                f'keyword="intern",sortBy=POSTING_DATES_DESC'
+            )
+            return "GET", url, None
+        if self.ats == "ukg":
+            url = f"https://{token}/{self.wd}/JobBoard/{self.site}/JobBoardView/LoadSearchResults"
+            body = {
+                "opportunitySearch": {
+                    "Top": 50,
+                    "Skip": offset,
+                    "QueryString": "intern",
+                    "OrderBy": [
+                        {
+                            "Value": "postedDateDesc",
+                            "PropertyName": "PostedDate",
+                            "Ascending": False,
+                        }
+                    ],
+                    "Filters": [],
+                }
+            }
+            return "POST", url, body
+        if self.ats == "eightfold":
+            url = (
+                f"https://{token}/api/pcsx/search"
+                f"?domain={self.site}&query=intern&location=United%20States&start={offset}"
+            )
+            return "GET", url, None
+        if self.ats == "amazon":
+            url = (
+                "https://www.amazon.jobs/en/search.json"
+                f"?base_query=intern&country=USA&result_limit=100&offset={offset}&sort=recent"
+            )
+            return "GET", url, None
+        if self.ats == "tiktok":
+            url = "https://api.lifeattiktok.com/api/v1/public/supplier/search/job/posts"
+            body = {
+                "recruitment_id_list": ["202"],
+                "job_category_id_list": [],
+                "subject_id_list": [],
+                "location_code_list": [],
+                "keyword": "intern",
+                "limit": 100,
+                "offset": offset,
+            }
+            return "POST", url, body
 
         lever_host = "api.eu.lever.co" if self.wd == "eu" else "api.lever.co"
         urls = {
@@ -114,6 +192,8 @@ def parse_board(
     poll: str = "every",
     extra_site: bool = False,
 ) -> Board:
+    if ats not in ATS:
+        raise ValueError(f"unsupported ATS {ats!r}")
     parts = identifier.split("/")
     if ats == "workday":
         if (len(parts) != 3 or not WORKDAY_TENANT.fullmatch(parts[0])
@@ -125,12 +205,46 @@ def parse_board(
             token.lower() in PRIORITY_WORKDAY,
             extra_site=extra_site,
         )
+    if poll not in POLL_TIERS:
+        raise ValueError(f"invalid poll tier {poll!r}")
+    if ats == "oracle":
+        if len(parts) != 2:
+            raise ValueError(f"invalid oracle endpoint {identifier!r}")
+        host, site = parts[0].lower(), parts[1]
+        if not ORACLE_HOST.fullmatch(host) or not BOARD_TOKEN.fullmatch(site):
+            raise ValueError(f"invalid oracle endpoint {identifier!r}")
+        return Board(company, ats, host, "", site, poll=poll)
+    if ats == "ukg":
+        if len(parts) != 3:
+            raise ValueError(f"invalid ukg endpoint {identifier!r}")
+        host, tenant, guid = parts[0].lower(), parts[1], parts[2]
+        if (
+            not UKG_HOST.fullmatch(host)
+            or not BOARD_TOKEN.fullmatch(tenant)
+            or not UKG_GUID.fullmatch(guid)
+        ):
+            raise ValueError(f"invalid ukg endpoint {identifier!r}")
+        return Board(company, ats, host, tenant, guid.lower(), poll=poll)
+    if ats == "eightfold":
+        if len(parts) != 2:
+            raise ValueError(f"invalid eightfold endpoint {identifier!r}")
+        host, domain = parts[0].lower(), parts[1]
+        host_ok = host in EIGHTFOLD_CUSTOM_HOSTS or bool(EIGHTFOLD_HOST.fullmatch(host))
+        if not host_ok or not BOARD_TOKEN.fullmatch(domain) or ".." in domain:
+            raise ValueError(f"invalid eightfold endpoint {identifier!r}")
+        return Board(company, ats, host, "", domain, poll=poll)
+    if ats == "amazon":
+        if identifier != AMAZON_TOKEN:
+            raise ValueError(f"invalid amazon endpoint {identifier!r}")
+        return Board(company, ats, AMAZON_TOKEN, poll=poll)
+    if ats == "tiktok":
+        if identifier != TIKTOK_TOKEN:
+            raise ValueError(f"invalid tiktok endpoint {identifier!r}")
+        return Board(company, ats, TIKTOK_TOKEN, poll=poll)
     if not BOARD_TOKEN.fullmatch(parts[0]) or not (
         len(parts) == 1 or ats == "lever" and len(parts) == 2 and parts[1] == "eu"
     ):
         raise ValueError(f"invalid {ats} endpoint {identifier!r}")
-    if poll not in POLL_TIERS:
-        raise ValueError(f"invalid poll tier {poll!r}")
     return Board(company, ats, *parts, poll=poll)
 
 

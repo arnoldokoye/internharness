@@ -4,9 +4,11 @@ from dataclasses import replace
 import pytest
 
 from internharness.registry import (
+    ATS,
     ROTATE_SLOTS,
     ROTATE_SLOT_SECONDS,
     load_registry,
+    parse_board,
     rotate_slot,
     select_boards,
     shard_index,
@@ -184,3 +186,116 @@ def test_workday_extra_site_loading_and_same_shard(tmp_path):
         "workday:kla/wd1/ur",
         "workday:kla/wd1/annarbor",
     }
+
+
+def test_five_new_ats_parsing_keys_and_requests():
+    for ats in ("oracle", "ukg", "eightfold", "amazon", "tiktok"):
+        assert ats in ATS
+
+    oracle = parse_board("Amex", "oracle", "EGUG.FA.US2.oraclecloud.com/CX_1")
+    assert oracle.key == "oracle:egug.fa.us2.oraclecloud.com/cx_1"
+    assert oracle.key.count(":") == 1
+    method, url, body = oracle.request(offset=25)
+    assert method == "GET"
+    assert body is None
+    assert oracle.request_headers() is None
+    assert url.startswith("https://egug.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?")
+    assert "siteNumber=CX_1,limit=25,offset=25" in url
+
+    ukg = parse_board(
+        "Melaleuca",
+        "ukg",
+        "recruiting2.ultipro.com/MEL1001MEL/D5FFCE96-7247-41C4-831B-454B3454C233",
+    )
+    assert ukg.key == "ukg:recruiting2.ultipro.com/mel1001mel/d5ffce96-7247-41c4-831b-454b3454c233"
+    assert ukg.key.count(":") == 1
+    method, url, body = ukg.request(offset=50)
+    assert method == "POST"
+    assert url == "https://recruiting2.ultipro.com/MEL1001MEL/JobBoard/d5ffce96-7247-41c4-831b-454b3454c233/JobBoardView/LoadSearchResults"
+    assert body["opportunitySearch"]["Top"] == 50
+    assert body["opportunitySearch"]["Skip"] == 50
+    assert body["opportunitySearch"]["QueryString"] == "intern"
+
+    ukg_net = parse_board(
+        "VanEck",
+        "ukg",
+        "vaneck.rec.pro.ukg.net/VAN1502VEAC/9158c56d-61c9-447f-98b1-4ba0b04ca31d",
+    )
+    assert ukg_net.key == "ukg:vaneck.rec.pro.ukg.net/van1502veac/9158c56d-61c9-447f-98b1-4ba0b04ca31d"
+
+    ef = parse_board("NVIDIA", "eightfold", "nvidia.eightfold.ai/nvidia.com")
+    assert ef.key == "eightfold:nvidia.eightfold.ai/nvidia.com"
+    method, url, body = ef.request(offset=10)
+    assert method == "GET"
+    assert body is None
+    assert url == "https://nvidia.eightfold.ai/api/pcsx/search?domain=nvidia.com&query=intern&location=United%20States&start=10"
+
+    ms = parse_board("Microsoft", "eightfold", "apply.careers.microsoft.com/microsoft.com")
+    assert ms.key == "eightfold:apply.careers.microsoft.com/microsoft.com"
+    nf = parse_board("Netflix", "eightfold", "explore.jobs.netflix.net/netflix.com")
+    assert nf.key == "eightfold:explore.jobs.netflix.net/netflix.com"
+
+    amz = parse_board("Amazon", "amazon", "amazon.jobs")
+    assert amz.key == "amazon:amazon.jobs"
+    method, url, body = amz.request(offset=100)
+    assert method == "GET"
+    assert body is None
+    assert url == "https://www.amazon.jobs/en/search.json?base_query=intern&country=USA&result_limit=100&offset=100&sort=recent"
+
+    tt = parse_board("TikTok", "tiktok", "lifeattiktok.com")
+    assert tt.key == "tiktok:lifeattiktok.com"
+    method, url, body = tt.request(offset=100)
+    assert method == "POST"
+    assert url == "https://api.lifeattiktok.com/api/v1/public/supplier/search/job/posts"
+    assert tt.request_headers() == {"website-path": "tiktok"}
+    assert body["recruitment_id_list"] == ["202"]
+    assert body["keyword"] == "intern"
+    assert body["limit"] == 100
+    assert body["offset"] == 100
+
+
+@pytest.mark.parametrize(
+    ("ats", "bad_identifier"),
+    [
+        ("oracle", "oraclecloud.com/CX_1"),
+        ("oracle", "eviloraclecloud.com/CX_1"),
+        ("oracle", "egug.fa.us2.oraclecloud.com.evil.com/CX_1"),
+        ("oracle", "user@egug.fa.us2.oraclecloud.com/CX_1"),
+        ("oracle", "egug.fa.us2.oraclecloud.com:443/CX_1"),
+        ("oracle", "egug.fa.us2.oraclecloud.com/CX_1;foo=bar"),
+        ("oracle", "egug.fa.us2.oraclecloud.com"),
+        ("ukg", "evil.ultipro.com/TENANT/d5ffce96-7247-41c4-831b-454b3454c233"),
+        ("ukg", "recruiting2.ultipro.com.evil.com/TENANT/d5ffce96-7247-41c4-831b-454b3454c233"),
+        ("ukg", "rec.pro.ukg.net/TENANT/d5ffce96-7247-41c4-831b-454b3454c233"),
+        ("ukg", "a.b.rec.pro.ukg.net/TENANT/d5ffce96-7247-41c4-831b-454b3454c233"),
+        ("ukg", "recruiting2.ultipro.com/TENANT/not-a-uuid"),
+        ("ukg", "recruiting2.ultipro.com/TENANT"),
+        ("eightfold", "eightfold.ai/nvidia.com"),
+        ("eightfold", "evil.com/nvidia.com"),
+        ("eightfold", "nvidia.eightfold.ai.evil.com/nvidia.com"),
+        ("eightfold", "careers.microsoft.com/microsoft.com"),
+        ("eightfold", "nvidia.eightfold.ai/bad..domain"),
+        ("eightfold", "nvidia.eightfold.ai"),
+        ("amazon", "www.amazon.jobs"),
+        ("amazon", "amazon.jobs.evil.com"),
+        ("amazon", "amazon"),
+        ("tiktok", "api.lifeattiktok.com"),
+        ("tiktok", "lifeattiktok.com/tiktok"),
+        ("tiktok", "tiktok"),
+    ],
+)
+def test_five_new_ats_reject_bad_hosts_and_tokens(ats, bad_identifier):
+    with pytest.raises(ValueError):
+        parse_board("TestCo", ats, bad_identifier)
+
+
+def test_old_boards_csv_without_new_ats_still_loads(tmp_path):
+    old_csv = tmp_path / "boards.csv"
+    old_csv.write_text(
+        "company,ats,token/tenant+site,source,verified_ok\n"
+        "Acme,greenhouse,acme,curated,true\n"
+        "Beta,workday,beta/wd5/careers,curated,true\n",
+        encoding="utf-8",
+    )
+    boards = load_registry(old_csv)
+    assert [b.key for b in boards] == ["greenhouse:acme", "workday:beta/wd5/careers"]
