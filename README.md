@@ -16,7 +16,7 @@
 
 ---
 
-I'm Arnold Okoye, a data sciences student at Penn State. I built InternHarness because I was tired of two things: lists full of roles I couldn't apply to, and finding out about a posting a week after it went up. It checks about 3,500 company job boards for software, data, AI/ML and other tech internships, and it reads each posting for the rules about who can apply.
+I'm Arnold Okoye, a data sciences student at Penn State. I built InternHarness because I was tired of two things: lists full of roles I couldn't apply to, and finding out about a posting a week after it went up. It checks more than 9,300 company job boards for software, data, AI/ML and other tech internships, and it reads each posting for the rules about who can apply.
 
 ## Two ways to use it
 
