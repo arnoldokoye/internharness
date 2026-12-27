@@ -83,6 +83,8 @@ jobs:
       - name: Commit data branch with conflict retry
         shell: bash
         run: |
+          # The data branch holds one commit. Every save replaces it, so clones stay small.
+          base=$(git -C data rev-parse --verify --quiet HEAD || true)
           mkdir -p data/site/feed data/state
           cp site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json data/site/feed/
           git -C data add -- state.json state/descriptions.jsonl.gz state/workday_backlog.json site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json
@@ -91,7 +93,10 @@ jobs:
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m "Update internship feed for run $GITHUB_RUN_ID"
             for attempt in 1 2 3; do
-              if git -C data push origin HEAD:refs/heads/data; then
+              snapshot=$(git -C data -c user.name='github-actions[bot]' \
+                -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                commit-tree 'HEAD^{tree}' -m "Update internship feed for run $GITHUB_RUN_ID")
+              if git -C data push --force-with-lease="refs/heads/data:$base" origin "$snapshot:refs/heads/data"; then
                 break
               fi
               if [ "$attempt" -eq 3 ]; then
@@ -101,24 +106,22 @@ jobs:
               retry_cache="${RUNNER_TEMP:-/tmp}/descriptions-retry.jsonl.gz"
               cp data/state/descriptions.jsonl.gz "$retry_cache"
               git -C data fetch --no-tags --depth=1 origin +refs/heads/data:refs/remotes/origin/data
-              if ! git -C data rebase refs/remotes/origin/data; then
-                git -C data rebase --abort || true
-                git -C data reset --hard refs/remotes/origin/data
-                mkdir -p data/site/feed data/state
-                cp "$retry_cache" data/state/descriptions.jsonl.gz
-                bash cloud/merge_shards.sh
-                python -m internharness enrich --state data/state.json --cache data/state/descriptions.jsonl.gz \
-                  --feed-dir site/feed --max-requests 600 --workday-boards shards/advanced-workday.json \
-                  --workday-details shards/workday-details.json --workday-backlog data/state/workday_backlog.json
-                cp site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json data/site/feed/
-                git -C data add -- state.json state/descriptions.jsonl.gz state/workday_backlog.json site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json
-                if git -C data diff --cached --quiet; then
-                  break
-                fi
-                git -C data -c user.name='github-actions[bot]' \
-                  -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-                  commit -m "Update internship feed for run $GITHUB_RUN_ID (retry $attempt)"
+              base=$(git -C data rev-parse refs/remotes/origin/data)
+              git -C data reset --hard refs/remotes/origin/data
+              mkdir -p data/site/feed data/state
+              cp "$retry_cache" data/state/descriptions.jsonl.gz
+              bash cloud/merge_shards.sh
+              python -m internharness enrich --state data/state.json --cache data/state/descriptions.jsonl.gz \
+                --feed-dir site/feed --max-requests 600 --workday-boards shards/advanced-workday.json \
+                --workday-details shards/workday-details.json --workday-backlog data/state/workday_backlog.json
+              cp site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json data/site/feed/
+              git -C data add -- state.json state/descriptions.jsonl.gz state/workday_backlog.json site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json
+              if git -C data diff --cached --quiet; then
+                break
               fi
+              git -C data -c user.name='github-actions[bot]' \
+                -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                commit -m "Update internship feed for run $GITHUB_RUN_ID (retry $attempt)"
             done
           fi
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
