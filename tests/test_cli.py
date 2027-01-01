@@ -183,7 +183,8 @@ def test_workflow_yaml_contains_enrich_cache_concurrency_and_pinned_actions():
     for script in (enrich_run, commit_run):
         assert "--workday-details shards/workday-details.json" in script
         assert "--workday-backlog data/state/workday_backlog.json" in script
-    assert commit_run.count("git -C data add -- state.json state/descriptions.jsonl.gz state/workday_backlog.json") == 2
+    assert commit_run.count("stage_feeds\n") == 2
+    assert "git -C data add -f -- state/descriptions.jsonl.gz" in commit_run
     assert merge_steps[-1]["uses"].startswith("actions/upload-pages-artifact@")
     assert merge_steps[-1]["with"]["path"] == "site"
 

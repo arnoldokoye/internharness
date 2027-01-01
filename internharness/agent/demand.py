@@ -11,6 +11,9 @@ from .requirement_scope import (
     classify_mentions, split_modal_clauses, starts_assertion,
 )
 
+# Bump when posting analysis or the index format changes.
+INDEX_VERSION = 4
+
 # These are the exact v1 labels produced by classifiers.role.
 FAMILIES = {"swe": "CS", "data": "Data", "ai_ml": "AI/ML"}
 VOCABULARIES = {
@@ -825,8 +828,58 @@ def _verified_description(description: object, posting_id: str) -> str | None:
     return text if digest == description.get("sha256") else None
 
 
+# Inputs read by _extract and extract_restrictions. Keep this projection in sync
+# with those functions. Role and company are used only by aggregation.
+def analysis_fields(posting: dict) -> dict:
+    fields = ("id", "url", "title", "location", "us_flag", "ats_published_at", "first_seen_at")
+    return {**{key: posting.get(key) for key in fields},
+            "term": (posting.get("tags") or {}).get("term", {}).get("v")}
+
+
+def analyze_posting(posting: dict, description: dict | None) -> dict:
+    """Extract evidence once, independently of the other postings."""
+    from .restrictions import extract_restrictions
+
+    text = _verified_description(description, posting["id"])
+    state = "missing" if description is None else "unreadable"
+    if text:
+        state = {"english": "analyzed", "non_english": "non_english",
+                 "unknown": "unreadable"}[_language(text)]
+    restrictions = extract_restrictions(posting, text or "")
+    evidence, review = _extract(posting, description) if state == "analyzed" else ([], [])
+    return {
+        "state": state, "has_text": bool(text), "restrictions": restrictions,
+        "requirements": evidence, "review": review,
+        "mentions": mentioned_skills(text) if state == "analyzed" else [],
+    }
+
+
+def posting_skills(analysis: dict) -> dict | None:
+    if analysis["state"] != "analyzed":
+        return None
+    groups = {"core": {}, "preferred": {}}
+    for entry in analysis["requirements"]:
+        group = groups[entry["kind"]].setdefault(
+            entry["group_id"], {"any": [], "min": entry.get("minimum", 1)},
+        )
+        group["any"].append(entry["skill"])
+    for kind in groups.values():
+        for group in kind.values():
+            group["any"] = sorted(set(group["any"]))
+    return {**{kind: list(entries.values()) for kind, entries in groups.items()},
+            "mentioned": analysis["mentions"]}
+
+
 def build_index(feed: dict, descriptions: dict) -> dict:
-    """Join open IDs and derive all three families in one pass over their postings."""
+    """Analyze open postings and aggregate the three families."""
+    return aggregate_index(
+        (posting, analyze_posting(posting, descriptions.get(posting["id"])))
+        for posting in feed["postings"] if posting["role_family"] in FAMILIES.values()
+    )
+
+
+def aggregate_index(analyzed_postings) -> dict:
+    """Aggregate in feed order so the same postings provide examples."""
     families = {
         family: {
             "family": family, "active": 0, "analyzed": 0, "missing": 0,
@@ -838,45 +891,37 @@ def build_index(feed: dict, descriptions: dict) -> dict:
     employers = {family: Counter() for family in FAMILIES}
     tallies = {family: Counter() for family in FAMILIES}
     examples = {family: {} for family in FAMILIES}
-    from .restrictions import extract_restrictions
 
     requirements = {}
     review = {}
     mentions = {}
     restrictions = {}
     restriction_text_available = []
-    for posting in feed["postings"]:
+    for posting, analysis in analyzed_postings:
         family = family_by_role.get(posting["role_family"])
         if family is None:
             continue
         summary = families[family]
         summary["active"] += 1
         posting_id = posting["id"]
-        description = descriptions.get(posting_id)
-        text = _verified_description(description, posting_id)
-        state = "missing" if description is None else "unreadable"
-        if text:
-            language = _language(text)
-            state = {"english": "analyzed", "non_english": "non_english", "unknown": "unreadable"}[language]
+        state = analysis["state"]
         summary[state] += 1
-        if text:
+        if analysis["has_text"]:
             restriction_text_available.append(posting_id)
-        found_restrictions = extract_restrictions(posting, text or "")
-        if found_restrictions:
-            restrictions[posting_id] = found_restrictions
+        if analysis["restrictions"]:
+            restrictions[posting_id] = analysis["restrictions"]
         if state != "analyzed":
             continue
         employers[family][" ".join(posting["company"].split()).casefold()] += 1
-        evidence, manual = _extract(posting, description)
-        if manual:
-            review[posting_id] = manual
+        evidence = analysis["requirements"]
+        if analysis["review"]:
+            review[posting_id] = analysis["review"]
         if evidence:
             requirements[posting_id] = evidence
-        found_mentions = mentioned_skills(description["text"])
-        if found_mentions:
-            mentions[posting_id] = found_mentions
+        if analysis["mentions"]:
+            mentions[posting_id] = analysis["mentions"]
 
-        family_vocab = set(VOCABULARIES[family])
+        family_vocab = VOCABULARIES[family]
         counted = set()
         for entry in evidence:
             if entry["skill"] not in family_vocab:

@@ -32,6 +32,7 @@ from .poll import (
 )
 from .registry import Board, load_registry, shard_index
 from .state import close_posting, close_stale_postings, listing_hash
+from .student_package import valid_description
 from .tags import MAX_DESCRIPTION_CHARS, TAGS_VERSION, html_to_text, model_tagger, tag_posting
 from .workday_details import (
     MAX_BACKLOG_BYTES,
@@ -86,20 +87,22 @@ def load_cache(path: str | Path) -> dict[str, dict]:
         return {}
     opener = gzip.open if path.suffix == ".gz" else open
     cache: dict[str, dict] = {}
-    with opener(path, "rt", encoding="utf-8") as stream:
-        for line_no, line in enumerate(stream, 1):
-            line = line.strip()
-            if not line:
+    dropped = 0
+    with opener(path, "rb") as stream:
+        for line in stream:
+            if not line.strip():
                 continue
-            row = json.loads(line)
-            if not isinstance(row, dict) or not {"id", "sha256", "fetched_at", "text"}.issubset(row):
-                raise ValueError(f"{path}:{line_no}: invalid description cache record")
-            cache[row["id"]] = {
-                "id": row["id"],
-                "sha256": row["sha256"],
-                "fetched_at": row["fetched_at"],
-                "text": row["text"],
-            }
+            try:
+                row = json.loads(line)
+            except (ValueError, RecursionError):
+                dropped += 1
+                continue
+            if not valid_description(row) or row["id"] in cache:
+                dropped += 1
+                continue
+            cache[row["id"]] = row
+    if dropped:
+        print(f"Description cache: dropped {dropped} invalid records.")
     return cache
 
 

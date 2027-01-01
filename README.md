@@ -44,7 +44,7 @@ I'm Arnold Okoye, a data sciences student at Penn State. I built InternHarness b
 ```sh
 git clone --single-branch --branch main --depth 1 https://github.com/arnoldokoye/internharness.git
 cd internharness
-python -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 python -m pip install ".[agent]"
 ```
 
@@ -60,6 +60,10 @@ ih --root "$PWD" setup --client claude     # or: codex, antigravity
 ```sh
 ih --root "$PWD" sync
 ```
+
+Sync downloads the US tech postings shown on the site. In a January 2027 local test,
+the download was 5.16 MB and the first sync took about 23 seconds on a connection capped at 2 Mbps.
+If the student download is still being prepared, try again in 15 minutes.
 
 **4. Open your AI in that folder and start**
 

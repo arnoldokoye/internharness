@@ -360,11 +360,16 @@ def main(argv=None):
                 raise ValueError('INVALID_INPUT: Install the agent extra with pip install "internharness[agent]".') from exc
             asyncio.run(serve(root))
         elif args.command in {"sync", "demand"}:
-            from .snapshot import active_snapshot, sync
+            from .snapshot import DownloadError, active_snapshot, sync
 
-            snapshot = (
-                sync(root, offline=args.offline) if args.command == "sync" else active_snapshot(root)
-            )
+            try:
+                snapshot = (
+                    sync(root, offline=args.offline, on_rebuild=lambda message: print(message, flush=True))
+                    if args.command == "sync" else active_snapshot(root)
+                )
+            except DownloadError as exc:
+                print(f"ih: {exc}", file=sys.stderr)
+                return 1
             if snapshot is None:
                 raise ValueError("NO_SNAPSHOT: Run ih sync to download a public snapshot.")
             if args.command == "sync":

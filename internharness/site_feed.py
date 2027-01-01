@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+from .agent.demand import ALL_SKILLS
 from .classifiers import (
     SITE_CATEGORIES,
     classify_geography,
@@ -29,6 +30,7 @@ SITE_RECORD_FIELDS = frozenset({
     "term_guess",
     "tags",
     "tag_status",
+    "skills",
 })
 
 
@@ -87,6 +89,7 @@ def build_site_feed(full_feed: dict, state: dict | None = None) -> dict:
             "term_guess": row.get("term_guess"),
             "tags": deepcopy(row.get("tags") or {}),
             "tag_status": row.get("tag_status") or "pending",
+            "skills": None,
         })
 
     site_feed = {
@@ -122,6 +125,29 @@ def validate_site_feed(feed: dict) -> bool:
         if type(row["first_seen_exact"]) is not bool:
             raise ValueError("first_seen_exact must be a boolean")
         validate_tags(row["tags"])
+        validate_site_skills(row["skills"])
         if row["tag_status"] not in TAG_STATUSES:
             raise ValueError(f"invalid tag_status: {row['tag_status']!r}")
     return True
+
+
+def _skill_ids(values):
+    return (isinstance(values, list)
+            and all(isinstance(skill, str) and skill in ALL_SKILLS for skill in values)
+            and values == sorted(set(values)))
+
+
+def validate_site_skills(skills):
+    if skills is None:
+        return
+    if (not isinstance(skills, dict) or set(skills) != {"core", "preferred", "mentioned"}
+            or not _skill_ids(skills["mentioned"])):
+        raise ValueError("invalid site posting skills")
+    for kind in ("core", "preferred"):
+        if not isinstance(skills[kind], list):
+            raise ValueError("invalid site skill groups")
+        for group in skills[kind]:
+            if (not isinstance(group, dict) or set(group) != {"any", "min"}
+                    or not _skill_ids(group["any"]) or type(group["min"]) is not int
+                    or not 1 <= group["min"] <= len(group["any"])):
+                raise ValueError("invalid site skill group")

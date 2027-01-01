@@ -1,0 +1,43 @@
+name: Student quickstart smoke test
+
+on:
+  schedule:
+    - cron: '41 10 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+      - name: Install, set up, sync and query
+        shell: bash
+        run: |
+          python3 -m venv .venv
+          source .venv/bin/activate
+          python -m pip install ".[agent]"
+          mkdir -p ~/internharness-workspace && cd ~/internharness-workspace
+          ih --root "$PWD" setup --client claude
+          ih --root "$PWD" sync
+          ih --root "$PWD" demand swe > demand.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          result = json.loads(Path("demand.json").read_text())
+          data = result["data"]
+          if result["stale"] or data["snapshot_age_seconds"] >= 24 * 60 * 60:
+              raise SystemExit("The student snapshot must be under 24 hours old.")
+          if data["active"] <= 0 or data["analyzed"] <= 0:
+              raise SystemExit("The student snapshot must contain active and analyzed SWE postings.")
+          print(f"SWE snapshot has {data['analyzed']} analyzed of {data['active']} active postings.")
+          PY

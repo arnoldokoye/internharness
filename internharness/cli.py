@@ -355,6 +355,25 @@ def run_enrich(args) -> None:
     )
 
 
+STUDENT_UNFINISHED = 3
+
+
+def run_student_package(args) -> None:
+    from .student_publish import prepare_student_feed
+
+    full_feed = json.loads((args.feed_dir / "v1.json").read_bytes())
+    site_feed = json.loads((args.feed_dir / "site_v1.json").read_bytes())
+    remaining = prepare_student_feed(
+        full_feed, site_feed, load_cache(args.cache), package_dir=args.package_dir,
+        analysis_cache=args.analysis_cache, cached_only=args.package_dir is None,
+        time_budget=args.time_budget,
+    )
+    write_json(args.site_output, site_feed)
+    if remaining:
+        # The workflow saves the partial cache on this code, so the next run continues from it.
+        raise SystemExit(STUDENT_UNFINISHED)
+
+
 def run_stats(args) -> None:
     registry = load_registry(args.registry)
     state = load_state(args.state)
@@ -416,6 +435,15 @@ def main(argv=None) -> int:
     enrich.add_argument("--workday-details", type=Path, help="Use merged Workday details and skip Workday requests")
     enrich.add_argument("--workday-backlog", type=Path, help="Write pending Workday detail requests for Lambda")
     enrich.set_defaults(run=run_enrich)
+
+    student = commands.add_parser("student-package", help="Build the optional student download and site skills")
+    student.add_argument("--feed-dir", type=Path, required=True)
+    student.add_argument("--cache", type=Path, required=True)
+    student.add_argument("--analysis-cache", type=Path, required=True)
+    student.add_argument("--site-output", type=Path, required=True)
+    student.add_argument("--package-dir", type=Path, help="Without this, only reuse cached site skills")
+    student.add_argument("--time-budget", type=float, help="Stop analyzing after this many seconds and save progress")
+    student.set_defaults(run=run_student_package)
 
     stats = commands.add_parser("stats", help="Show registry and persisted posting counts")
     stats.add_argument("--registry", type=Path)

@@ -41,7 +41,7 @@ jobs:
   merge:
     needs: [fast]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 24
     permissions:
       contents: write
     steps:
@@ -85,9 +85,76 @@ jobs:
         run: |
           # The data branch holds one commit. Every save replaces it, so clones stay small.
           base=$(git -C data rev-parse --verify --quiet HEAD || true)
-          mkdir -p data/site/feed data/state
-          cp site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json data/site/feed/
-          git -C data add -- state.json state/descriptions.jsonl.gz state/workday_backlog.json site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json
+          stage_feeds() {
+            mkdir -p data/site/feed
+            cp site/feed/{v1.json,new_today.json,site_v1.json} data/site/feed/
+            git -C data add -- state.json state/workday_backlog.json site/feed/{v1.json,new_today.json,site_v1.json}
+            git -C data add -f -- state/descriptions.jsonl.gz
+          }
+
+          # Stage the optional outputs in one index update. A reset only touches the worktree.
+          stage_student_outputs() {
+            local source target blob
+            local -a entries=()
+            while [ "$#" -gt 0 ]; do
+              source=$1 target=$2
+              shift 2
+              if [ -L "data/$target" ] || { [ -e "data/$target" ] && [ ! -f "data/$target" ]; }; then
+                return 1
+              fi
+              blob=$(git -C data hash-object -w --no-filters -- "$source") || return
+              entries+=(--cacheinfo "100644,$blob,$target")
+            done
+            git -C data update-index --add "${entries[@]}"
+          }
+
+          prepare_student() {
+            local candidate="$student_run/candidate-${attempt:-0}.gz"
+            local -a args=(--feed-dir site/feed --cache data/state/descriptions.jsonl.gz
+              --site-output "$student_run/site_v1.json")
+            local member status=0
+            local -a outputs=("$student_run/site_v1.json" site/feed/site_v1.json
+              "$candidate" state/student-analysis.json.gz)
+            for member in manifest.json feed.json.gz descriptions.jsonl.gz index.json.gz; do
+              outputs+=("$student_run/package/$member" "student/$member")
+            done
+            if [ ! -f "$student_run/analysis.gz" ] || cp "$student_run/analysis.gz" "$candidate"; then
+              timeout -s KILL 150 python -m internharness student-package "${args[@]}" \
+                --analysis-cache "$candidate" --time-budget "${STUDENT_TIME_BUDGET:-100}" \
+                --package-dir "$student_run/package" || status=$?
+              # Exit 3 means time ran out. Save the progress and keep the previous download.
+              if [ "$status" -eq 3 ] && stage_student_outputs "${outputs[@]:0:4}"; then
+                mv "$candidate" "$student_run/analysis.gz"
+                echo "::notice::Student analysis is unfinished. The next run continues from here."
+                return
+              fi
+              if [ "$status" -eq 0 ] &&
+                [ ! -L data/student ] && { [ ! -e data/student ] || [ -d data/student ]; } &&
+                stage_student_outputs "${outputs[@]}"; then
+                mv "$candidate" "$student_run/analysis.gz" ||
+                  echo "::warning::Could not retain student analysis for the next attempt."
+                return
+              fi
+            fi
+            echo "::warning::Student package update failed. Keeping the previous student download and cache."
+            if ! timeout -s KILL 15 python -m internharness student-package "${args[@]}" \
+                --analysis-cache "$student_run/analysis.gz" ||
+                ! stage_student_outputs "$student_run/site_v1.json" site/feed/site_v1.json; then
+              echo "::warning::Cached student skills could not be applied. Publishing feeds with null skills."
+            fi
+          }
+
+          stage_feeds
+          if student_run=$(mktemp -d "${RUNNER_TEMP:-/tmp}/internharness-student.XXXXXX"); then
+            seed=data/state/student-analysis.json.gz
+            if [ -f "$seed" ] && [ ! -L "$seed" ] && ! cp "$seed" "$student_run/analysis.gz"; then
+              echo "::warning::Could not copy the previous student analysis cache."
+            fi
+            prepare_student
+          else
+            echo "::warning::Could not create a staging directory for the student download."
+            student_run=
+          fi
           if ! git -C data diff --cached --quiet; then
             git -C data -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
@@ -108,14 +175,16 @@ jobs:
               git -C data fetch --no-tags --depth=1 origin +refs/heads/data:refs/remotes/origin/data
               base=$(git -C data rev-parse refs/remotes/origin/data)
               git -C data reset --hard refs/remotes/origin/data
-              mkdir -p data/site/feed data/state
+              mkdir -p data/state
               cp "$retry_cache" data/state/descriptions.jsonl.gz
               bash cloud/merge_shards.sh
               python -m internharness enrich --state data/state.json --cache data/state/descriptions.jsonl.gz \
                 --feed-dir site/feed --max-requests 600 --workday-boards shards/advanced-workday.json \
                 --workday-details shards/workday-details.json --workday-backlog data/state/workday_backlog.json
-              cp site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json data/site/feed/
-              git -C data add -- state.json state/descriptions.jsonl.gz state/workday_backlog.json site/feed/v1.json site/feed/new_today.json site/feed/site_v1.json
+              stage_feeds
+              if [ -n "$student_run" ]; then
+                prepare_student
+              fi
               if git -C data diff --cached --quiet; then
                 break
               fi
@@ -124,6 +193,7 @@ jobs:
                 commit -m "Update internship feed for run $GITHUB_RUN_ID (retry $attempt)"
             done
           fi
+          git -C data show :site/feed/site_v1.json > site/feed/site_v1.json
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           name: github-pages-${{ github.run_attempt }}

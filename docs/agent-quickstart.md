@@ -9,7 +9,7 @@ The local agent tools support macOS and Linux, including Linux under WSL. Use Py
 ```sh
 git clone --single-branch --branch main --depth 1 https://github.com/arnoldokoye/internharness.git
 cd internharness
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install ".[agent]"
 mkdir -p ~/internharness-workspace
@@ -35,6 +35,9 @@ Trust the workspace so Codex loads `.codex/config.toml`. Approve the save tools 
 ## Your first session
 
 1. Run `ih --root "$PWD" sync` in the workspace to download the public snapshot into `public-cache/`.
+   The snapshot covers the US tech postings shown on the site. In a January 2027 local test,
+   the download was 5.16 MB and the first sync took about 23 seconds on a connection capped at 2 Mbps.
+   If the student download is still being prepared, try again in 15 minutes. You can use an existing snapshot with `ih sync --offline`.
 2. Open your client in that workspace and start intake. Pick Software Engineering, Data, or AI/ML and say how much time you can spend each week. Share one excerpt or skip it.
 3. Read each pending claim word for word. If it is accurate, run the confirmation command shown during intake yourself. It includes the workspace path and proposal ID.
 4. Ask for `ih-plan` to get a small next project or `ih-match` to see roles and what eligibility details you still need to check. If you pick a role, `ih-tailor` builds a local draft, and `ih-apply` prefills the application in your own browser and stops before Submit (Claude Code fills it through the Claude in Chrome extension; Codex fills it through its Chrome extension in a background tab; Gemini/Antigravity writes a ready-to-paste prompt for Gemini in Chrome). You review every answer, check any consent boxes, and click Submit yourself.
